@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="cw-fav-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9275FF" />
+      <stop offset="60%" stop-color="#6847E8" />
+      <stop offset="100%" stop-color="#4930B8" />
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" rx="48" fill="#F7F5FF" />
+  <circle cx="58" cy="74" r="22" fill="url(#cw-fav-grad)" />
+  <circle cx="120" cy="42" r="26" fill="url(#cw-fav-grad)" />
+  <circle cx="182" cy="74" r="22" fill="url(#cw-fav-grad)" />
+  <path d="M 88 88 C 100 76 140 76 152 88 C 160 98 152 114 138 122 C 128 128 112 128 102 122 C 88 114 80 98 88 88 Z" fill="url(#cw-fav-grad)" />
+  <path d="M 32 104 C 18 138 22 172 54 196 C 76 212 102 214 120 206 C 96 200 68 184 54 156 C 42 134 44 116 56 102 C 46 98 38 100 32 104 Z" fill="url(#cw-fav-grad)" />
+  <path d="M 208 104 C 222 138 218 172 186 196 C 164 212 138 214 120 206 C 144 200 172 184 186 156 C 198 134 196 116 184 102 C 194 98 202 100 208 104 Z" fill="#BCA9FF" />
+  <path d="M 52 170 C 68 214 102 232 120 232 C 138 232 172 214 188 170 C 172 192 144 210 120 210 C 96 210 68 192 52 170 Z" fill="url(#cw-fav-grad)" />
+  <rect x="92" y="116" width="56" height="56" rx="16" fill="#6847E8" />
+  <path d="M 106 144 L 116 154 L 134 134" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

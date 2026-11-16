@@ -1,0 +1,76 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--cw-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--cw-radius-full);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* Status variants */
+.todo {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-secondary);
+  border: 1px solid var(--cw-border);
+}
+
+.in_progress {
+  background-color: rgba(104, 71, 232, 0.12);
+  color: var(--cw-text-brand);
+  border: 1px solid rgba(104, 71, 232, 0.25);
+}
+
+.in_review {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #D97706;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.completed {
+  background-color: var(--cw-success-bg);
+  color: var(--cw-success);
+  border: 1px solid rgba(22, 163, 106, 0.25);
+}
+
+/* Priority variants */
+.low {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-secondary);
+}
+
+.medium {
+  background-color: var(--cw-info-bg);
+  color: var(--cw-info);
+}
+
+.high {
+  background-color: var(--cw-warning-bg);
+  color: #D97706;
+}
+
+.urgent {
+  background-color: var(--cw-danger-bg);
+  color: var(--cw-danger);
+}
+
+/* General variants */
+.purple {
+  background-color: var(--cw-bg-active-nav);
+  color: var(--cw-text-brand);
+}
+
+.neutral {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-secondary);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}

@@ -1,0 +1,97 @@
+/* Light Theme (Default) */
+:root, [data-theme="light"] {
+  --cw-bg-page: #F7F5FF;
+  --cw-bg-sidebar: #FFFFFF;
+  --cw-bg-surface: #FFFFFF;
+  --cw-bg-surface-secondary: #F0EDFA;
+  --cw-bg-surface-tertiary: #E8E3F7;
+  --cw-bg-surface-hover: #F2EFFC;
+  --cw-bg-active-nav: #EDE8FF;
+
+  --cw-text-primary: #19172A;
+  --cw-text-secondary: #77758A;
+  --cw-text-tertiary: #A29EB6;
+  --cw-text-inverse: #FFFFFF;
+  --cw-text-brand: #6847E8;
+
+  --cw-border: #E5E0F2;
+  --cw-border-subtle: #F0ECF8;
+  --cw-border-strong: #CDC6E5;
+  --cw-border-focus: #6847E8;
+
+  --cw-btn-primary-bg: #6847E8;
+  --cw-btn-primary-hover: #5938D0;
+  --cw-btn-primary-text: #FFFFFF;
+
+  --cw-card-bg: #FFFFFF;
+  --cw-card-border: #E5E0F2;
+  --cw-card-hover-border: #BCA9FF;
+
+  --cw-input-bg: #FFFFFF;
+  --cw-input-border: #E5E0F2;
+  --cw-input-focus-border: #6847E8;
+  --cw-input-placeholder: #A29EB6;
+
+  --cw-dropdown-bg: #FFFFFF;
+  --cw-dropdown-border: #E5E0F2;
+  --cw-modal-overlay: rgba(21, 19, 33, 0.45);
+  --cw-drawer-bg: #FFFFFF;
+
+  /* Chart Colors */
+  --cw-chart-primary: #6847E8;
+  --cw-chart-secondary: #9275FF;
+  --cw-chart-tertiary: #BCA9FF;
+  --cw-chart-accent: #4930B8;
+  --cw-chart-grid: #EAE5F5;
+  --cw-chart-text: #77758A;
+  --cw-chart-tooltip-bg: #FFFFFF;
+}
+
+/* Dark Theme */
+[data-theme="dark"] {
+  --cw-bg-page: #151321;
+  --cw-bg-sidebar: #191626;
+  --cw-bg-surface: #211D32;
+  --cw-bg-surface-secondary: #29243D;
+  --cw-bg-surface-tertiary: #322C4A;
+  --cw-bg-surface-hover: #2E2845;
+  --cw-bg-active-nav: #39304F;
+
+  --cw-text-primary: #F7F5FF;
+  --cw-text-secondary: #B5AEC9;
+  --cw-text-tertiary: #877F9E;
+  --cw-text-inverse: #19172A;
+  --cw-text-brand: #9275FF;
+
+  --cw-border: #39334D;
+  --cw-border-subtle: #2A253D;
+  --cw-border-strong: #4E4668;
+  --cw-border-focus: #9275FF;
+
+  --cw-btn-primary-bg: #9275FF;
+  --cw-btn-primary-hover: #7B5CFA;
+  --cw-btn-primary-text: #151321;
+
+  --cw-card-bg: #211D32;
+  --cw-card-border: #39334D;
+  --cw-card-hover-border: #6847E8;
+
+  --cw-input-bg: #1B182B;
+  --cw-input-border: #39334D;
+  --cw-input-focus-border: #9275FF;
+  --cw-input-placeholder: #736B8B;
+
+  --cw-dropdown-bg: #211D32;
+  --cw-dropdown-border: #39334D;
+  --cw-modal-overlay: rgba(10, 8, 18, 0.75);
+  --cw-drawer-bg: #211D32;
+
+  /* Chart Colors for Dark Mode */
+  --cw-chart-primary: #9275FF;
+  --cw-chart-secondary: #BCA9FF;
+  --cw-chart-tertiary: #6847E8;
+  --cw-chart-accent: #EDE8FF;
+  --cw-chart-grid: #2D2743;
+  --cw-chart-text: #B5AEC9;
+  --cw-chart-tooltip-bg: #211D32;
+}

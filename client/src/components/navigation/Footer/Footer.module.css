@@ -1,0 +1,206 @@
+.footerContainer {
+  width: 100%;
+  background-color: var(--cw-bg-page, #fafafc);
+  border-top: 1px solid var(--cw-border, #e5e7eb);
+  padding: 16px 32px;
+  font-family: var(--cw-font-body, -apple-system, BlinkMacSystemFont, 'Inter', sans-serif);
+  transition: background-color var(--cw-transition-normal), border-color var(--cw-transition-normal);
+}
+
+.footerContainer.compact {
+  padding: 12px 24px;
+  background-color: transparent;
+  border-top: 1px solid var(--cw-border-subtle, #f0f1f3);
+  margin-top: auto;
+}
+
+.inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+/* Left Section: Branding, Creator & Tech Stack */
+.leftMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--cw-text-secondary, #6b7280);
+}
+
+.copyrightText {
+  color: var(--cw-text-secondary, #6b7280);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.brandTitle {
+  color: var(--cw-text-primary, #111827);
+  font-weight: 700;
+  font-family: var(--cw-font-heading, inherit);
+}
+
+.dot {
+  color: var(--cw-border-strong, #cbd5e1);
+  font-size: 13px;
+  user-select: none;
+}
+
+.authorTag {
+  color: var(--cw-text-secondary, #6b7280);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.authorLink {
+  color: var(--cw-text-primary, #111827);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--cw-transition-fast);
+}
+
+.authorLink:hover {
+  color: var(--cw-text-brand, #6847E8);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Tech Stack Badges (Individual White Cards with subtle border) */
+.techStack {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.techPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  background-color: var(--cw-bg-surface, #ffffff);
+  border: 1px solid var(--cw-border, #e2e8f0);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cw-text-primary, #1e293b);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  line-height: 1.35;
+  transition: all var(--cw-transition-fast);
+}
+
+.techPill:hover {
+  border-color: var(--cw-text-brand, #6847E8);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(104, 71, 232, 0.12);
+}
+
+.plusSeparator {
+  color: var(--cw-text-tertiary, #94a3b8);
+  font-size: 11px;
+  font-weight: 700;
+  user-select: none;
+}
+
+/* Right Section: Social Portfolios (GitHub, LinkedIn) */
+.rightActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.socialBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--cw-bg-surface, #ffffff);
+  border: 1px solid var(--cw-border, #e2e8f0);
+  color: var(--cw-text-primary, #1e293b);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: all var(--cw-transition-fast);
+  white-space: nowrap;
+}
+
+.socialBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+  text-decoration: none;
+}
+
+.githubBtn:hover {
+  border-color: var(--cw-text-primary, #111827);
+  color: var(--cw-text-primary, #111827);
+}
+
+.linkedinBtn:hover {
+  border-color: #0a66c2;
+  color: #0a66c2;
+}
+
+/* Dark Mode Overrides */
+:global([data-theme="dark"]) .footerContainer {
+  background-color: var(--cw-bg-surface, #151321);
+  border-top-color: var(--cw-border, #2a2542);
+}
+
+:global([data-theme="dark"]) .techPill,
+:global([data-theme="dark"]) .socialBtn {
+  background-color: var(--cw-bg-surface-secondary, #1e1b2e);
+  border-color: var(--cw-border, #2a2542);
+  color: var(--cw-text-primary, #f3f4f6);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+:global([data-theme="dark"]) .githubBtn:hover {
+  border-color: #f3f4f6;
+  color: #f3f4f6;
+}
+
+:global([data-theme="dark"]) .linkedinBtn:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+/* Responsive Behavior */
+@media (max-width: 900px) {
+  .inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .rightActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .footerContainer {
+    padding: 14px 18px;
+  }
+
+  .leftMeta {
+    gap: 8px;
+  }
+
+  .rightActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .socialBtn {
+    justify-content: center;
+  }
+}

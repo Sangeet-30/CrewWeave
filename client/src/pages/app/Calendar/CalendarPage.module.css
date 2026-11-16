@@ -1,0 +1,304 @@
+.calendarContainer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cw-space-5);
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+  flex: 1;
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--cw-space-4);
+}
+
+.titleArea {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--cw-text-primary);
+}
+
+.subTitle {
+  font-size: 14px;
+  color: var(--cw-text-secondary);
+}
+
+.controlsArea {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--cw-bg-surface-secondary);
+  border: 1px solid var(--cw-border);
+  border-radius: var(--cw-radius-md);
+  padding: 3px 6px;
+}
+
+.navArrowBtn {
+  padding: 6px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--cw-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--cw-transition-fast);
+}
+
+.navArrowBtn:hover {
+  background-color: var(--cw-bg-surface-hover);
+  color: var(--cw-text-primary);
+}
+
+.monthLabel {
+  font-size: 15px;
+  font-weight: 700;
+  min-width: 140px;
+  text-align: center;
+  color: var(--cw-text-primary);
+  user-select: none;
+}
+
+/* Calendar Card */
+.calendarCard {
+  background-color: var(--cw-card-bg);
+  border: 1px solid var(--cw-card-border);
+  border-radius: var(--cw-radius-xl);
+  overflow: hidden;
+  box-shadow: var(--cw-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Weekday Headers - Strictly 7 Equal Columns */
+.weekdaysHeader {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background-color: var(--cw-bg-surface-secondary);
+  border-bottom: 1px solid var(--cw-border);
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--cw-text-secondary);
+  padding: 12px 0;
+  user-select: none;
+}
+
+.weekdayCell {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 12px;
+}
+
+/* Grid of Days - Strictly 7 Equal Columns, minmax(0, 1fr) */
+.daysGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(120px, 1fr);
+  flex: 1;
+  background-color: var(--cw-border-subtle);
+  gap: 1px;
+}
+
+/* Single Day Cell */
+.dayCell {
+  background-color: var(--cw-card-bg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 120px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  transition: background-color var(--cw-transition-fast);
+}
+
+.dayCell:hover {
+  background-color: var(--cw-bg-surface-hover);
+}
+
+.dayCellOtherMonth {
+  background-color: var(--cw-bg-surface-secondary);
+  opacity: 0.45;
+}
+
+.dayCellToday {
+  background-color: rgba(104, 71, 232, 0.03);
+}
+
+.cellHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  min-height: 26px;
+}
+
+.dayNumber {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cw-text-primary);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dayNumberToday {
+  background-color: var(--cw-primary-purple);
+  color: #ffffff !important;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(104, 71, 232, 0.35);
+}
+
+.quickAddBtn {
+  opacity: 0;
+  background: transparent;
+  border: none;
+  color: var(--cw-text-tertiary);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--cw-transition-fast), color var(--cw-transition-fast);
+}
+
+.dayCell:hover .quickAddBtn {
+  opacity: 1;
+}
+
+.quickAddBtn:hover {
+  color: var(--cw-primary-purple);
+  background-color: rgba(104, 71, 232, 0.1);
+}
+
+/* Tasks Container inside Cell */
+.tasksList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  overflow-y: auto;
+  max-height: 140px;
+}
+
+.tasksList::-webkit-scrollbar {
+  width: 3px;
+}
+.tasksList::-webkit-scrollbar-thumb {
+  background: var(--cw-border);
+  border-radius: 3px;
+}
+
+/* Individual Task Chip */
+.taskChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  transition: all var(--cw-transition-fast);
+  border-left: 3px solid transparent;
+}
+
+.taskChip:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--cw-shadow-sm);
+  filter: brightness(0.97);
+}
+
+.taskDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.taskTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Priority Stylings */
+.urgentPriority {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #DC2626;
+  border-left-color: #DC2626;
+}
+
+.highPriority {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #D97706;
+  border-left-color: #D97706;
+}
+
+.mediumPriority {
+  background-color: var(--cw-bg-active-nav);
+  color: var(--cw-text-brand);
+  border-left-color: var(--cw-primary-purple);
+}
+
+.lowPriority {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-secondary);
+  border-left-color: var(--cw-text-tertiary);
+}
+
+.completedTask {
+  opacity: 0.65;
+  text-decoration: line-through;
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border-left-color: #10B981;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .weekdayCell {
+    font-size: 11px;
+  }
+  .dayCell {
+    padding: 6px 4px;
+    min-height: 85px;
+  }
+  .taskChip {
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+}

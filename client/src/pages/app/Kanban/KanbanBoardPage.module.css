@@ -1,0 +1,130 @@
+.kanbanPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cw-space-5);
+  height: calc(100vh - var(--cw-topbar-height) - 48px);
+}
+
+.boardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.boardContainer {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--cw-space-4);
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.column {
+  background-color: var(--cw-bg-surface-secondary);
+  border: 1px solid var(--cw-border);
+  border-radius: var(--cw-radius-xl);
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.columnHeader {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--cw-border-subtle);
+  background-color: var(--cw-bg-surface);
+}
+
+.columnTitle {
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cw-text-primary);
+}
+
+.columnBody {
+  padding: 12px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Kanban Task Card */
+.taskCard {
+  background-color: var(--cw-card-bg);
+  border: 1px solid var(--cw-card-border);
+  border-radius: var(--cw-radius-md);
+  padding: 14px;
+  box-shadow: var(--cw-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: grab;
+  user-select: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.taskCard:hover {
+  border-color: var(--cw-card-hover-border);
+  box-shadow: var(--cw-shadow-md);
+}
+
+.taskCard.dragging {
+  opacity: 0.5;
+  box-shadow: var(--cw-shadow-lg);
+  border-color: var(--cw-border-focus);
+}
+
+.taskTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cw-text-primary);
+  line-height: 1.4;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--cw-border-subtle);
+  font-size: 12px;
+  color: var(--cw-text-secondary);
+}
+
+.indicators {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatarMini {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--cw-primary-purple);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 1024px) {
+  .boardContainer {
+    grid-template-columns: repeat(4, 280px);
+  }
+}

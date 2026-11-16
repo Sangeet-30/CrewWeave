@@ -1,0 +1,35 @@
+{
+  "name": "crewweave",
+  "version": "1.0.0",
+  "description": "CrewWeave – A full-stack collaborative team and project management platform built with the MERN stack.",
+  "type": "module",
+  "scripts": {
+    "install:all": "npm install && npm --prefix client install && npm --prefix server install",
+    "dev": "node index.js",
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "seed": "node scripts/seed.js",
+    "test": "npm run test:client && npm run test:server",
+    "test:client": "npm --prefix client run test",
+    "test:server": "npm --prefix server run test"
+  },
+  "keywords": [
+    "collaboration",
+    "project-management",
+    "kanban",
+    "mern",
+    "react",
+    "vite",
+    "socketio",
+    "mongodb",
+    "saas"
+  ],
+  "author": "CrewWeave Team",
+  "license": "MIT",
+  "dependencies": {
+    "concurrently": "^10.0.7",
+    "dotenv": "^18.0.10"
+  }
+}

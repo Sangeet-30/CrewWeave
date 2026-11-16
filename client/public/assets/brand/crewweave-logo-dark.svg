@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" fill="none">
+  <defs>
+    <linearGradient id="cw-logo-dark-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BCA9FF" />
+      <stop offset="60%" stop-color="#9275FF" />
+      <stop offset="100%" stop-color="#6847E8" />
+    </linearGradient>
+    <linearGradient id="cw-logo-dark-ribbon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EDE8FF" />
+      <stop offset="100%" stop-color="#9275FF" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(10, 5) scale(0.88)">
+    <circle cx="58" cy="74" r="22" fill="url(#cw-logo-dark-grad)" />
+    <circle cx="120" cy="42" r="26" fill="url(#cw-logo-dark-grad)" />
+    <circle cx="182" cy="74" r="22" fill="url(#cw-logo-dark-grad)" />
+
+    <path d="M 88 88 C 100 76 140 76 152 88 C 160 98 152 114 138 122 C 128 128 112 128 102 122 C 88 114 80 98 88 88 Z" fill="url(#cw-logo-dark-grad)" />
+    <path d="M 32 104 C 18 138 22 172 54 196 C 76 212 102 214 120 206 C 96 200 68 184 54 156 C 42 134 44 116 56 102 C 46 98 38 100 32 104 Z" fill="url(#cw-logo-dark-grad)" />
+    <path d="M 208 104 C 222 138 218 172 186 196 C 164 212 138 214 120 206 C 144 200 172 184 186 156 C 198 134 196 116 184 102 C 194 98 202 100 208 104 Z" fill="url(#cw-logo-dark-ribbon)" />
+    <path d="M 52 170 C 68 214 102 232 120 232 C 138 232 172 214 188 170 C 172 192 144 210 120 210 C 96 210 68 192 52 170 Z" fill="url(#cw-logo-dark-grad)" />
+
+    <rect x="92" y="116" width="56" height="56" rx="16" fill="#9275FF" />
+    <path d="M 106 144 L 116 154 L 134 134" stroke="#151321" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <line x1="230" y1="35" x2="230" y2="185" stroke="#39334D" stroke-width="2.5" stroke-linecap="round" />
+  <text x="252" y="134" font-family="'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="94" font-weight="800" fill="#F7F5FF" letter-spacing="-2">Crew</text>
+  <text x="480" y="134" font-family="'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="94" font-weight="800" fill="#BCA9FF" letter-spacing="-2">Weave</text>
+
+  <line x1="254" y1="172" x2="300" y2="172" stroke="#BCA9FF" stroke-width="2" stroke-linecap="round" />
+  <text x="312" y="176" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700" fill="#D3CAFC" letter-spacing="4.8">WORK TOGETHER. MOVE FORWARD.</text>
+  <line x1="700" y1="172" x2="746" y2="172" stroke="#BCA9FF" stroke-width="2" stroke-linecap="round" />
+</svg>

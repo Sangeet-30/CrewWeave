@@ -1,0 +1,53 @@
+.logoContainer {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  user-select: none;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.brandTitle {
+  font-family: var(--cw-font-heading, 'Manrope', -apple-system, sans-serif);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.crewPart {
+  color: var(--cw-text-primary);
+  transition: color var(--cw-transition-fast);
+}
+
+.weavePart {
+  color: var(--cw-text-brand);
+  background: linear-gradient(135deg, #8B6DFC 0%, #6847E8 60%, #4B2FBD 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.tagline {
+  font-family: var(--cw-font-body, 'Inter', sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--cw-text-tertiary);
+  text-transform: uppercase;
+  margin-top: 3px;
+  line-height: 1;
+}
+
+.divider {
+  width: 1.5px;
+  height: 60%;
+  background: var(--cw-border-strong);
+  opacity: 0.7;
+}
