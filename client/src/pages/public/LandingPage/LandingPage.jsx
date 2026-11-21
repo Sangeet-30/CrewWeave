@@ -81,40 +81,40 @@ export const LandingPage = () => {
             {/* Dashboard top bar mockup */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--cw-border-subtle)', paddingBottom: '16px' }}>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: '800' }}>Platform Sprint 2.0</h3>
-                <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Central Engineering Workspace • 14 active tasks</span>
+                <h3 style={{ fontSize: '18px', fontWeight: '800' }}>CrewWeave Web Platform</h3>
+                <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>CrewWeave HQ • 6 active tasks</span>
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <Badge variant="in_progress">In Progress</Badge>
-                <Badge variant="purple">84% Completion</Badge>
+                <Badge variant="completed">29% Completion</Badge>
               </div>
             </div>
 
             {/* Micro Kanban columns mockup */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)' }}>
-                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-text-secondary)' }}>TO DO (3)</div>
+                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-text-secondary)' }}>TO DO (2)</div>
                 <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', fontSize: '13px', fontWeight: '600' }}>
                   Mobile touch gesture drag
                 </div>
               </div>
 
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)' }}>
-                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-text-brand)' }}>IN PROGRESS (4)</div>
+                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-text-brand)' }}>IN PROGRESS (2)</div>
                 <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-hover-border)', fontSize: '13px', fontWeight: '600' }}>
-                  Socket.IO room broadcast
+                  Socket.IO workspace broadcast
                 </div>
               </div>
 
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)' }}>
                 <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: '#D97706' }}>IN REVIEW (2)</div>
                 <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', fontSize: '13px', fontWeight: '600' }}>
-                  Circular dependency graph
+                  Circular dependency validation
                 </div>
               </div>
 
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)' }}>
-                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-success)' }}>COMPLETED (8)</div>
+                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-success)' }}>COMPLETED (2)</div>
                 <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: 'var(--cw-card-bg)', border: '1px solid rgba(22, 163, 106, 0.3)', fontSize: '13px', fontWeight: '600' }}>
                   Role-based access control
                 </div>
@@ -137,17 +137,25 @@ export const LandingPage = () => {
         <div className={styles.featuresGrid}>
           <div className={styles.featureCard}>
             <div className={styles.featureIcon}><FolderKanban size={24} /></div>
-            <h3 className={styles.featureTitle}>Fluid Kanban Boards</h3>
+            <h3 className={styles.featureTitle}>Fluid Drag-and-Drop Kanban</h3>
             <p className={styles.featureDesc}>
-              Move work forward effortlessly. Reorder tasks, update priority states, and track progress with smooth drag-and-drop interactions backed by real database persistence.
+              Move work forward effortlessly. Reorder tasks, manage columns across To Do, In Progress, In Review, and Completed with smooth drag-and-drop powered by dnd-kit.
             </p>
           </div>
 
           <div className={styles.featureCard}>
-            <div className={styles.featureIcon}><Zap size={24} /></div>
-            <h3 className={styles.featureTitle}>Real-Time Collaboration</h3>
+            <div className={styles.featureIcon}><FolderPlus size={24} /></div>
+            <h3 className={styles.featureTitle}>Project Stages & Governance</h3>
             <p className={styles.featureDesc}>
-              Powered by Socket.IO. Changes synchronize instantly across your team without manual page refreshes. Receive notifications the moment tasks move or comments arrive.
+              Track initiatives through Planning, In Progress, and Completed stages. Project creators can edit details and dates, track completion progress, and export data to CSV.
+            </p>
+          </div>
+
+          <div className={styles.featureCard}>
+            <div className={styles.featureIcon}><ShieldCheck size={24} /></div>
+            <h3 className={styles.featureTitle}>Role-Based Team Workload</h3>
+            <p className={styles.featureDesc}>
+              Enforce granular permissions for Owner, Admin, Manager, Team Leader, Member, and Viewer roles. Monitor balanced member capacity with roles visible on dashboards.
             </p>
           </div>
 
@@ -155,31 +163,23 @@ export const LandingPage = () => {
             <div className={styles.featureIcon}><Layers size={24} /></div>
             <h3 className={styles.featureTitle}>Task Dependency Engine</h3>
             <p className={styles.featureDesc}>
-              Map blocking and blocked-by dependencies. CrewWeave includes cycle-detection algorithms to prevent circular dependency deadlocks before they happen.
-            </p>
-          </div>
-
-          <div className={styles.featureCard}>
-            <div className={styles.featureIcon}><ShieldCheck size={24} /></div>
-            <h3 className={styles.featureTitle}>Role-Based Access Control</h3>
-            <p className={styles.featureDesc}>
-              Zero cross-workspace data leakage. Granular permissions for Owners, Admins, Managers, Members, and Viewers enforced server-side on every request.
+              Map blocking and blocked-by dependencies with built-in graph cycle detection algorithms to prevent circular dependency deadlocks before they happen.
             </p>
           </div>
 
           <div className={styles.featureCard}>
             <div className={styles.featureIcon}><BarChart3 size={24} /></div>
-            <h3 className={styles.featureTitle}>Aggregated Analytics</h3>
+            <h3 className={styles.featureTitle}>Aggregated Analytics & Recharts</h3>
             <p className={styles.featureDesc}>
-              Understand throughput and team workload with Recharts. Real MongoDB aggregation pipelines calculate completion trends, status distributions, and velocity.
+              Gain live visibility into workflow status distributions, sprint velocity curves, and workload distribution powered by MongoDB aggregation pipelines.
             </p>
           </div>
 
           <div className={styles.featureCard}>
             <div className={styles.featureIcon}><CalendarIcon size={24} /></div>
-            <h3 className={styles.featureTitle}>Deadlines & Calendar</h3>
+            <h3 className={styles.featureTitle}>Deadlines, Calendar & Alerts</h3>
             <p className={styles.featureDesc}>
-              Visualize delivery milestones across month, week, and day views. Receive proactive automated reminders before deadlines approach.
+              Visualize delivery milestones across month, week, and day views. Filter upcoming deadlines by urgency and receive automated deadline reminders.
             </p>
           </div>
         </div>
@@ -291,13 +291,13 @@ export const LandingPage = () => {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)', fontSize: '13px' }}>
-                <strong>Alex Rivera</strong> assigned you to <em>Platform Sprint 2.0</em>
+                <strong>Alex Rivera</strong> <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>(Owner)</span> assigned you to <em>CrewWeave Web Platform</em>
               </div>
               <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)', fontSize: '13px' }}>
-                <strong>Sarah Chen</strong> commented on <em>WebSocket presence</em>
+                <strong>Sarah Chen</strong> <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>(Admin)</span> commented on <em>WebSocket presence</em>
               </div>
               <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)', fontSize: '13px' }}>
-                <strong>Elena Rostova</strong> completed <em>Brand Token Architecture</em>
+                <strong>Elena Rostova</strong> <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>(Manager)</span> completed <em>Brand Token Architecture</em>
               </div>
             </div>
           </div>
@@ -407,6 +407,13 @@ export const LandingPage = () => {
             <h4 className={styles.faqQ}>How is workspace data isolated?</h4>
             <p className={styles.faqA}>
               Every query and mutation enforces workspace boundary checks at the controller and middleware level. Users can never view or modify data from a workspace they are not an active member of.
+            </p>
+          </div>
+
+          <div className={styles.faqItem}>
+            <h4 className={styles.faqQ}>Can I test CrewWeave without creating an account?</h4>
+            <p className={styles.faqA}>
+              Yes! The Sign In page features 1-click instant demo fast-fill buttons for 5 pre-configured roles (Owner, Admin, Manager, Member, Viewer). You can log in instantly to explore role permissions and real workspace metrics.
             </p>
           </div>
 

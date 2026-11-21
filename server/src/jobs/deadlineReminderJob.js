@@ -41,6 +41,9 @@ export const runDeadlineReminderCheck = async () => {
     }
 
     // 2. Find overdue tasks
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
     const overdueTasks = await Task.find({
       dueDate: { $lt: now },
       status: { $ne: TASK_STATUS.COMPLETED },
@@ -48,8 +51,15 @@ export const runDeadlineReminderCheck = async () => {
     });
 
     for (const task of overdueTasks) {
+      const due = new Date(task.dueDate);
+      const isMidnight = due.getUTCHours() === 0 && due.getUTCMinutes() === 0 && due.getUTCSeconds() === 0;
+      if (isMidnight && due >= startOfToday) {
+        continue; // Still due today, not overdue yet
+      }
+
+      const assigneeId = (task.assignee?._id || task.assignee).toString();
       const alreadyNotified = await Notification.findOne({
-        recipient: task.assignee,
+        recipient: assigneeId,
         'relatedEntity.taskId': task._id,
         type: 'task_overdue',
         createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
@@ -57,7 +67,7 @@ export const runDeadlineReminderCheck = async () => {
 
       if (!alreadyNotified) {
         await createNotification({
-          recipient: task.assignee,
+          recipient: assigneeId,
           workspace: task.workspace,
           type: 'task_overdue',
           title: 'Task Overdue',
@@ -76,8 +86,8 @@ export const runDeadlineReminderCheck = async () => {
   }
 };
 
-export const startDeadlineReminderScheduler = (intervalMs = 60 * 60 * 1000) => {
+export const startDeadlineReminderScheduler = (intervalMs = 5 * 60 * 1000) => {
   // Run once shortly after startup, then at periodic interval
-  setTimeout(() => runDeadlineReminderCheck(), 10000);
+  setTimeout(() => runDeadlineReminderCheck(), 5000);
   return setInterval(() => runDeadlineReminderCheck(), intervalMs);
 };

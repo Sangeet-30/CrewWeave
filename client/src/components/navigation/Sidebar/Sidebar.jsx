@@ -45,11 +45,11 @@ export const Sidebar = () => {
     { skip: !currentWorkspaceId }
   );
 
-  const unreadCount = notifData?.data?.unreadCount || 0;
+  const unreadCount = notifData?.data?.totalUnread ?? notifData?.data?.unreadCount ?? 0;
   const pendingInvitesCount = invitationsData?.data?.length || 0;
 
   const allWorkspaces = workspacesData?.data?.length ? workspacesData.data : (reduxWorkspaces || []);
-  const currentWorkspace = allWorkspaces.find((w) => w._id === currentWorkspaceId) || allWorkspaces[0];
+  const currentWorkspace = allWorkspaces.find((w) => String(w._id) === String(currentWorkspaceId)) || allWorkspaces[0];
 
   const updateCollapsedCoords = () => {
     if (collapsedBtnRef.current) {
@@ -173,22 +173,22 @@ export const Sidebar = () => {
                 type="button"
                 className={clsx(styles.wsItem, isSelected && styles.wsItemSelected)}
                 onClick={() => handleSwitchWorkspace(ws._id)}
-                title={`Switch to ${ws.name}`}
+                title={`Switch to ${ws.name || 'Workspace'}`}
               >
                 <div className={styles.wsItemLeft}>
                   <div className={styles.wsItemAvatar}>
                     {ws.logo ? (
                       <img
                         src={ws.logo}
-                        alt={ws.name}
+                        alt={ws.name || 'Workspace'}
                         style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }}
                       />
                     ) : (
-                      ws.name?.charAt(0).toUpperCase()
+                      ws.name?.charAt(0).toUpperCase() || 'W'
                     )}
                   </div>
                   <div className={styles.wsItemMeta}>
-                    <span className={styles.wsItemName}>{ws.name}</span>
+                    <span className={styles.wsItemName}>{ws.name || 'Workspace'}</span>
                     <span className={styles.wsItemRole}>{ws.role || 'Member'}</span>
                   </div>
                 </div>
@@ -272,18 +272,18 @@ export const Sidebar = () => {
                   }
                   setWsDropdownOpen((prev) => !prev);
                 }}
-                title={`${currentWorkspace.name} — Switch workspace`}
+                title={`${currentWorkspace?.name || 'Workspace'} — Switch workspace`}
                 aria-expanded={wsDropdownOpen}
                 aria-haspopup="true"
               >
-                {currentWorkspace.logo ? (
+                {currentWorkspace?.logo ? (
                   <img
                     src={currentWorkspace.logo}
-                    alt={currentWorkspace.name}
+                    alt={currentWorkspace?.name || 'Workspace'}
                     style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }}
                   />
                 ) : (
-                  currentWorkspace.name?.charAt(0).toUpperCase()
+                  currentWorkspace?.name?.charAt(0).toUpperCase() || 'W'
                 )}
               </button>
               {renderWorkspaceDropdown(true)}
@@ -307,18 +307,18 @@ export const Sidebar = () => {
               >
                 <div className={styles.wsInfo}>
                   <div className={styles.wsAvatar}>
-                    {currentWorkspace.logo ? (
+                    {currentWorkspace?.logo ? (
                       <img
                         src={currentWorkspace.logo}
-                        alt={currentWorkspace.name}
+                        alt={currentWorkspace?.name || 'Workspace'}
                         style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }}
                       />
                     ) : (
-                      currentWorkspace.name?.charAt(0).toUpperCase()
+                      currentWorkspace?.name?.charAt(0).toUpperCase() || 'W'
                     )}
                   </div>
                   <div className={styles.wsDetails}>
-                    <span className={styles.wsName}>{currentWorkspace.name}</span>
+                    <span className={styles.wsName}>{currentWorkspace?.name || 'Workspace'}</span>
                     <span className={styles.wsRoleBadge}>{currentWorkspace.role || 'Member'}</span>
                   </div>
                 </div>

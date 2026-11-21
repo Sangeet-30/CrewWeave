@@ -42,6 +42,14 @@ const taskCommentSchema = new mongoose.Schema(
       },
     ],
     attachments: [commentAttachmentSchema],
+    isSystem: {
+      type: Boolean,
+      default: false,
+    },
+    systemAction: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,

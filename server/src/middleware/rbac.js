@@ -10,19 +10,24 @@ export const requireWorkspaceRole = (minRole = ROLES.VIEWER) => {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
 
-      let workspaceId = req.params.workspaceId || req.body.workspaceId || req.query.workspaceId || req.headers['x-workspace-id'];
+      let workspaceId = req.params.workspaceId;
 
-      // If workspaceId is not provided directly, resolve from projectId or taskId
-      if (!workspaceId && req.params.projectId) {
-        const project = await Project.findById(req.params.projectId).select('workspace');
-        if (project) {
-          workspaceId = project.workspace.toString();
-        }
-      } else if (!workspaceId && req.params.taskId) {
+      // If workspaceId is not provided directly in params, resolve from taskId or projectId first
+      if (!workspaceId && req.params.taskId) {
         const task = await Task.findById(req.params.taskId).select('workspace');
         if (task) {
           workspaceId = task.workspace.toString();
         }
+      } else if (!workspaceId && req.params.projectId) {
+        const project = await Project.findById(req.params.projectId).select('workspace');
+        if (project) {
+          workspaceId = project.workspace.toString();
+        }
+      }
+
+      // If still not resolved, check body, query, or X-Workspace-Id header
+      if (!workspaceId) {
+        workspaceId = req.body?.workspaceId || req.query?.workspaceId || req.headers['x-workspace-id'];
       }
 
       if (!workspaceId) {

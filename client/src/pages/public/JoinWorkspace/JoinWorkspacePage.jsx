@@ -100,13 +100,13 @@ export const JoinWorkspacePage = () => {
                   fontWeight: '800',
                 }}
               >
-                {invitation.workspace?.name?.charAt(0).toUpperCase()}
+                {invitation.workspace?.name?.charAt(0).toUpperCase() || 'W'}
               </div>
 
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: '800', margin: '0 0 6px 0' }}>{invitation.workspace?.name}</h3>
+                <h3 style={{ fontSize: '18px', fontWeight: '800', margin: '0 0 6px 0' }}>{invitation.workspace?.name || 'Workspace'}</h3>
                 <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', display: 'block' }}>
-                  Invited by {invitation.invitedBy?.name} as <strong style={{ color: 'var(--cw-text-primary)' }}>{invitation.role}</strong>
+                  Invited by {invitation.invitedBy?.name || 'Workspace Admin'} as <strong style={{ color: 'var(--cw-text-primary)' }}>{invitation.role || 'Member'}</strong>
                 </span>
                 <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <Mail size={12} /> Issued for: <strong>{invitation.email}</strong>

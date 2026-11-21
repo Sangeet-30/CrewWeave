@@ -19,6 +19,21 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
+export const DEMO_EMAILS = [
+  'alex@crewweave.io',
+  'sarah@crewweave.io',
+  'marcus@crewweave.io',
+  'elena@crewweave.io',
+  'david@crewweave.io',
+];
+
+export const isDemoUser = (user) => {
+  if (!user) return false;
+  if (user.isDemo) return true;
+  const email = (user.email || user.originalEmail || '').toLowerCase().trim();
+  return DEMO_EMAILS.includes(email);
+};
+
 export const register = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
@@ -374,6 +389,14 @@ export const resetPassword = async (req, res, next) => {
       });
     }
 
+    if (isDemoUser(user)) {
+      return res.status(403).json({
+        success: false,
+        code: 'DEMO_USER_READONLY',
+        message: 'Password reset is disabled for demo reviewer accounts.',
+      });
+    }
+
     user.passwordHash = await User.hashPassword(password);
     await user.save();
 
@@ -393,6 +416,23 @@ export const resetPassword = async (req, res, next) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
+    if (isDemoUser(req.user)) {
+      if (req.body.name !== undefined && req.body.name.trim() !== req.user.name) {
+        return res.status(403).json({
+          success: false,
+          code: 'DEMO_USER_READONLY',
+          message: 'Demo user name cannot be modified to preserve shared demonstration access.',
+        });
+      }
+      if (req.body.email !== undefined && req.body.email.toLowerCase().trim() !== req.user.email.toLowerCase()) {
+        return res.status(403).json({
+          success: false,
+          code: 'DEMO_USER_READONLY',
+          message: 'Demo user email cannot be modified.',
+        });
+      }
+    }
+
     const allowedUpdates = ['name', 'bio', 'avatar', 'preferences', 'notificationPreferences'];
     allowedUpdates.forEach((field) => {
       if (req.body[field] !== undefined) {
@@ -415,6 +455,14 @@ export const updateProfile = async (req, res, next) => {
 export const updatePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
+
+    if (isDemoUser(req.user)) {
+      return res.status(403).json({
+        success: false,
+        code: 'DEMO_USER_READONLY',
+        message: 'Password changes are disabled for demo accounts to keep reviewer access open.',
+      });
+    }
 
     const isMatch = await req.user.comparePassword(currentPassword);
     if (!isMatch) {
@@ -464,6 +512,14 @@ export const deleteAccount = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'User account not found.',
+      });
+    }
+
+    if (isDemoUser(user)) {
+      return res.status(403).json({
+        success: false,
+        code: 'DEMO_USER_READONLY',
+        message: 'Demo accounts cannot be deleted to preserve reviewer access.',
       });
     }
 

@@ -1,0 +1,416 @@
+.notificationsContainer {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  width: 100%;
+}
+
+.headerLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--cw-text-primary);
+  margin: 0;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: var(--cw-text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crossWsBanner {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: var(--cw-radius-md);
+  background-color: rgba(104, 71, 232, 0.08);
+  border: 1px solid rgba(104, 71, 232, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.bannerText {
+  color: var(--cw-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bannerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.pillGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterPill {
+  padding: 6px 14px;
+  border-radius: var(--cw-radius-full);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--cw-border);
+  background-color: var(--cw-bg-surface);
+  color: var(--cw-text-secondary);
+  cursor: pointer;
+  transition: all var(--cw-transition-fast);
+}
+
+.filterPill:hover {
+  border-color: var(--cw-border-strong);
+  color: var(--cw-text-primary);
+}
+
+.filterPillActive {
+  border-color: var(--cw-border-focus);
+  background-color: var(--cw-bg-active-nav);
+  color: var(--cw-text-brand);
+}
+
+.scopeSegmented {
+  display: flex;
+  gap: 4px;
+  background-color: var(--cw-bg-surface-secondary);
+  padding: 4px;
+  border-radius: var(--cw-radius-md);
+  border: 1px solid var(--cw-border);
+}
+
+.scopeButton {
+  padding: 5px 12px;
+  border-radius: var(--cw-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  background-color: transparent;
+  color: var(--cw-text-secondary);
+  transition: all var(--cw-transition-fast);
+}
+
+.scopeButton:hover {
+  color: var(--cw-text-primary);
+}
+
+.scopeButtonActive {
+  font-weight: 700;
+  background-color: var(--cw-card-bg);
+  color: var(--cw-primary-purple);
+  box-shadow: var(--cw-shadow-xs);
+}
+
+.notifList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.notifCard {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: var(--cw-radius-lg);
+  background-color: var(--cw-card-bg);
+  border: 1px solid var(--cw-card-border);
+  cursor: pointer;
+  transition: all var(--cw-transition-fast);
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.notifCard:hover {
+  border-color: var(--cw-card-hover-border);
+  box-shadow: var(--cw-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.notifCardUnread {
+  border-left: 4px solid var(--cw-primary-purple);
+  background-color: var(--cw-bg-surface-secondary);
+  border-color: var(--cw-border-strong);
+}
+
+.notifBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+.iconBadge {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--cw-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.iconBadge_purple {
+  background-color: rgba(104, 71, 232, 0.12);
+  color: var(--cw-primary-purple);
+}
+
+.iconBadge_blue {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: var(--cw-info);
+}
+
+.iconBadge_amber {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: var(--cw-warning);
+}
+
+.iconBadge_red {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: var(--cw-danger);
+}
+
+.iconBadge_green {
+  background-color: rgba(22, 163, 106, 0.12);
+  color: var(--cw-success);
+}
+
+.iconBadge_gray {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-secondary);
+}
+
+.contentArea {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cardTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.titleArea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notifTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cw-text-primary);
+}
+
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--cw-primary-purple);
+  flex-shrink: 0;
+}
+
+.notifMessage {
+  font-size: 13px;
+  color: var(--cw-text-secondary);
+  line-height: 1.45;
+  margin: 0;
+  word-break: break-word;
+}
+
+.invitationBox {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: var(--cw-radius-md);
+  background-color: var(--cw-bg-surface);
+  border: 1px solid var(--cw-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.invitationInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.wsMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wsLogo {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--cw-radius-md);
+  background-color: var(--cw-primary-purple);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.wsLogoImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wsName {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cw-text-primary);
+}
+
+.wsDesc {
+  font-size: 12px;
+  color: var(--cw-text-secondary);
+  margin-top: 2px;
+  display: block;
+}
+
+.cardBottomRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--cw-text-tertiary);
+  flex-wrap: wrap;
+}
+
+.timestamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actionHint {
+  color: var(--cw-text-brand);
+  font-weight: 500;
+}
+
+.actionsArea {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.actionBtn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--cw-text-tertiary);
+  padding: 6px;
+  border-radius: var(--cw-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--cw-transition-fast);
+}
+
+.actionBtn:hover {
+  background-color: var(--cw-bg-surface-secondary);
+  color: var(--cw-text-primary);
+}
+
+.actionBtnMarkRead:hover {
+  color: var(--cw-success);
+  background-color: var(--cw-success-bg);
+}
+
+.actionBtnDelete:hover {
+  color: var(--cw-danger);
+  background-color: var(--cw-danger-bg);
+}
+
+@media (max-width: 640px) {
+  .notifCard {
+    padding: 14px;
+  }
+  .cardTopRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .filterBar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .scopeSegmented {
+    width: 100%;
+  }
+  .scopeButton {
+    flex: 1;
+    text-align: center;
+  }
+}

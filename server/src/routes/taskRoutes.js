@@ -28,9 +28,9 @@ router.get('/my', getMyTasks);
 
 // Specific task routes
 router.get('/:taskId', requireWorkspaceRole(ROLES.VIEWER), getTaskDetails);
-router.patch('/:taskId', requireWorkspaceRole(ROLES.MEMBER), validate(taskUpdateSchema), updateTask);
-router.delete('/:taskId', requireWorkspaceRole(ROLES.MANAGER), deleteTask);
-router.patch('/:taskId/move', requireWorkspaceRole(ROLES.MEMBER), validate(taskMoveSchema), moveTask);
+router.patch('/:taskId', requireWorkspaceRole(ROLES.VIEWER), validate(taskUpdateSchema), updateTask);
+router.delete('/:taskId', requireWorkspaceRole(ROLES.MEMBER), deleteTask);
+router.patch('/:taskId/move', requireWorkspaceRole(ROLES.VIEWER), validate(taskMoveSchema), moveTask);
 
 // Comments nested under task
 router.get('/:taskId/comments', requireWorkspaceRole(ROLES.VIEWER), getComments);
@@ -38,6 +38,6 @@ router.post('/:taskId/comments', requireWorkspaceRole(ROLES.MEMBER), validate(co
 
 // Dependencies nested under task
 router.get('/:taskId/dependencies', requireWorkspaceRole(ROLES.VIEWER), getDependencies);
-router.post('/:taskId/dependencies', requireWorkspaceRole(ROLES.TEAM_LEADER), validate(dependencyCreateSchema), createDependency);
+router.post('/:taskId/dependencies', requireWorkspaceRole(ROLES.VIEWER), validate(dependencyCreateSchema), createDependency);
 
 export default router;

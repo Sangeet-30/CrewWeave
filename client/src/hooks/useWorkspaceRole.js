@@ -33,7 +33,7 @@ export const useWorkspaceRole = () => {
   const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
   const workspaces = useSelector((state) => state.auth.workspaces);
 
-  const currentWorkspace = workspaces?.find((w) => w._id === currentWorkspaceId) || null;
+  const currentWorkspace = workspaces?.find((w) => String(w._id) === String(currentWorkspaceId)) || null;
   const rawRole = currentWorkspace?.role || ROLES.MEMBER;
   const role = rawRole === 'Team Leader' ? 'Team-leader' : rawRole;
   const rank = ROLE_RANKS[role] || ROLE_RANKS[rawRole] || 2;

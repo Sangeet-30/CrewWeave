@@ -41,13 +41,13 @@ export const Topbar = () => {
 
   const { data: workspacesData } = useGetMyWorkspacesQuery();
   const allWorkspaces = workspacesData?.data?.length ? workspacesData.data : reduxWorkspaces;
-  const currentWorkspace = allWorkspaces?.find((w) => w._id === currentWorkspaceId) || allWorkspaces?.[0];
+  const currentWorkspace = allWorkspaces?.find((w) => String(w._id) === String(currentWorkspaceId)) || allWorkspaces?.[0];
 
   const { data: notifData } = useGetNotificationsQuery(
     { unreadOnly: true, workspaceId: currentWorkspaceId },
     { skip: !currentWorkspaceId }
   );
-  const unreadCount = notifData?.data?.unreadCount || 0;
+  const unreadCount = notifData?.data?.totalUnread ?? notifData?.data?.unreadCount ?? 0;
 
   const getPageTitle = (pathname) => {
     if (pathname.startsWith('/app/dashboard')) return 'Dashboard';
@@ -197,10 +197,10 @@ export const Topbar = () => {
             <div className={styles.dropdown} role="menu">
               <div className={styles.dropdownHeader}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <div className={styles.dropdownUserName}>{user?.name}</div>
+                  <div className={styles.dropdownUserName}>{user?.name || 'Account'}</div>
                   <Badge variant="purple">{role}</Badge>
                 </div>
-                <div className={styles.dropdownUserEmail}>{user?.email}</div>
+                <div className={styles.dropdownUserEmail}>{user?.email || ''}</div>
               </div>
               <div className={styles.dropdownDivider} />
               <Link

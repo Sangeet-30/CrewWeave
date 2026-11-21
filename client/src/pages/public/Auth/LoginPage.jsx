@@ -57,7 +57,8 @@ export const LoginPage = () => {
   const handleDemoLogin = async (demoEmail) => {
     setLoadingDemoEmail(demoEmail);
     setEmail(demoEmail);
-    setPassword('Password123!');
+    setPassword(''); // Never expose or populate the demo password in the form input
+    setShowPassword(false);
     setError('');
 
     try {

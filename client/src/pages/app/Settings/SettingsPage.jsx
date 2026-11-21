@@ -6,23 +6,22 @@ import {
   Lock,
   Palette,
   Bell,
-  Briefcase,
-  AlertTriangle,
   Sun,
   Moon,
   Laptop,
-  Camera,
   Upload,
   Trash2,
   ShieldAlert,
+  Shield,
   Eye,
   EyeOff,
+  Check,
+  Clock,
+  Mail,
 } from 'lucide-react';
 import {
   useUpdateProfileMutation,
   useUpdatePasswordMutation,
-  useGetWorkspaceQuery,
-  useUpdateWorkspaceMutation,
   useDeleteAccountMutation,
 } from '../../../services/api';
 import { setTheme } from '../../../features/theme/themeSlice';
@@ -31,6 +30,15 @@ import { addToast } from '../../../features/ui/uiSlice';
 import Button from '../../../components/ui/Button/Button';
 import Input from '../../../components/ui/Input/Input';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal/ConfirmationModal';
+import styles from './SettingsPage.module.css';
+
+const DEMO_EMAILS = [
+  'alex@crewweave.io',
+  'sarah@crewweave.io',
+  'marcus@crewweave.io',
+  'elena@crewweave.io',
+  'david@crewweave.io',
+];
 
 export const SettingsPage = () => {
   const dispatch = useDispatch();
@@ -38,9 +46,12 @@ export const SettingsPage = () => {
 
   const user = useSelector((state) => state.auth.user);
   const themeMode = useSelector((state) => state.theme.mode);
-  const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
 
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'account' | 'appearance' | 'notifications' | 'workspace'
+  const isDemo = Boolean(
+    user?.isDemo || (user?.email && DEMO_EMAILS.includes(user.email.toLowerCase()))
+  );
+
+  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'account' | 'appearance' | 'notifications'
 
   // Delete account state
   const [deletePassword, setDeletePassword] = useState('');
@@ -146,11 +157,16 @@ export const SettingsPage = () => {
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await updateProfileMutation({
-        name: name.trim(),
+      const updatePayload = {
         bio: bio.trim(),
         avatar: avatar.trim(),
-      }).unwrap();
+      };
+
+      if (!isDemo) {
+        updatePayload.name = name.trim();
+      }
+
+      const res = await updateProfileMutation(updatePayload).unwrap();
       dispatch(updateUser(res.data));
       dispatch(addToast({ type: 'success', message: 'Profile updated successfully!' }));
     } catch (err) {
@@ -160,6 +176,12 @@ export const SettingsPage = () => {
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
+
+    if (isDemo) {
+      dispatch(addToast({ type: 'error', message: 'Password changes are disabled for demo accounts.' }));
+      return;
+    }
+
     if (newPassword.length < 6) {
       dispatch(addToast({ type: 'error', message: 'New password must be at least 6 characters' }));
       return;
@@ -181,6 +203,11 @@ export const SettingsPage = () => {
   };
 
   const handleDeleteAccount = async () => {
+    if (isDemo) {
+      dispatch(addToast({ type: 'error', message: 'Demo reviewer accounts cannot be deleted.' }));
+      return;
+    }
+
     try {
       await deleteAccountMutation({ password: deletePassword }).unwrap();
       setShowDeleteConfirm(false);
@@ -209,16 +236,40 @@ export const SettingsPage = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '860px', margin: '0 auto' }}>
-      <div>
-        <h1 style={{ fontSize: '26px', fontWeight: '800', letterSpacing: '-0.5px' }}>Account & Workspace Settings</h1>
-        <p style={{ fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
+    <div className={styles.settingsContainer}>
+      {/* Page Header */}
+      <div className={styles.header}>
+        <h1 className={styles.title}>Account Settings</h1>
+        <p className={styles.subtitle}>
           Manage your personal profile, credentials, appearance, and alerts.
         </p>
       </div>
 
+      {/* Demo Account Protected Notice */}
+      {isDemo && (
+        <div
+          style={{
+            padding: '12px 18px',
+            borderRadius: 'var(--cw-radius-md)',
+            backgroundColor: 'rgba(104, 71, 232, 0.08)',
+            border: '1px solid rgba(104, 71, 232, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            fontSize: '13px',
+            color: 'var(--cw-text-primary)',
+            boxSizing: 'border-box',
+          }}
+        >
+          <Shield size={18} color="var(--cw-primary-purple)" style={{ flexShrink: 0 }} />
+          <div>
+            <strong>Demo Reviewer Account Protected:</strong> Name, email, and password cannot be modified on demo accounts to preserve evaluation access for other reviewers.
+          </div>
+        </div>
+      )}
+
       {/* Settings Navigation Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--cw-border)', gap: '16px', overflowX: 'auto' }}>
+      <div className={styles.tabsBar}>
         {[
           { id: 'profile', label: 'Profile', icon: User },
           { id: 'account', label: 'Account & Security', icon: Lock },
@@ -232,20 +283,7 @@ export const SettingsPage = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 6px',
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: isActive ? '700' : '500',
-                color: isActive ? 'var(--cw-text-brand)' : 'var(--cw-text-secondary)',
-                borderBottom: `2px solid ${isActive ? 'var(--cw-text-brand)' : 'transparent'}`,
-                whiteSpace: 'nowrap',
-              }}
+              className={`${styles.tabButton} ${isActive ? styles.tabButtonActive : ''}`}
             >
               <Icon size={16} />
               {tab.label}
@@ -256,273 +294,261 @@ export const SettingsPage = () => {
 
       {/* Tab 1: Profile */}
       {activeTab === 'profile' && (
-        <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <Input
-            label="Full Name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+        <div className={styles.tabCard}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Profile Information</h2>
+            <p className={styles.sectionDescription}>
+              Update your display name, biography, and profile picture visible to team members.
+            </p>
+          </div>
 
-          <Input
-            label="Email Address"
-            disabled
-            value={user?.email || ''}
-            helperText="Account email cannot be modified directly."
-          />
+          <form onSubmit={handleProfileSubmit} className={styles.form}>
+            <Input
+              label="Full Name"
+              required
+              disabled={isDemo}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Alex Rivera"
+              helperText={isDemo ? 'Demo account name cannot be edited to preserve evaluation access.' : undefined}
+            />
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '8px', display: 'block', color: 'var(--cw-text-primary)' }}>
-              Avatar Photo
-            </label>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '20px',
-                padding: '16px',
-                borderRadius: 'var(--cw-radius-lg)',
-                backgroundColor: 'var(--cw-bg-surface-secondary)',
-                border: '1px solid var(--cw-border)',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                {avatar ? (
-                  <img
-                    src={avatar}
-                    alt={name || user?.name || 'Avatar'}
-                    style={{
-                      width: '72px',
-                      height: '72px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
-                      border: '2px solid var(--cw-primary-purple)',
-                      boxShadow: 'var(--cw-shadow-sm)',
-                      display: 'block',
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: '72px',
-                      height: '72px',
-                      borderRadius: '50%',
-                      backgroundColor: 'var(--cw-primary-purple)',
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '28px',
-                      fontWeight: '700',
-                      boxShadow: 'var(--cw-shadow-sm)',
-                    }}
-                  >
-                    {name ? name.charAt(0).toUpperCase() : (user?.name?.charAt(0).toUpperCase() || 'U')}
-                  </div>
-                )}
-              </div>
+            <Input
+              label="Email Address"
+              disabled
+              value={user?.email || ''}
+              helperText={isDemo ? 'Demo user email is locked for demonstration purposes.' : 'Account email cannot be modified directly.'}
+            />
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '220px' }}>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleAvatarFileChange}
-                  accept="image/png, image/jpeg, image/jpg, image/webp, image/gif"
-                  style={{ display: 'none' }}
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                  >
-                    <Upload size={14} />
-                    Choose Image File
-                  </Button>
-
-                  {avatar && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleRemoveAvatar}
-                      style={{ color: 'var(--cw-danger)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                    >
-                      <Trash2 size={14} />
-                      Remove Photo
-                    </Button>
+            <div>
+              <label className={styles.bioLabel}>
+                Avatar Photo
+              </label>
+              <div className={styles.avatarContainer}>
+                <div className={styles.avatarWrapper}>
+                  {avatar ? (
+                    <img
+                      src={avatar}
+                      alt={name || user?.name || 'Avatar'}
+                      className={styles.avatarImage}
+                    />
+                  ) : (
+                    <div className={styles.avatarFallback}>
+                      {name ? name.charAt(0).toUpperCase() : (user?.name?.charAt(0).toUpperCase() || 'U')}
+                    </div>
                   )}
                 </div>
-                <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)' }}>
-                  Upload a photo from your computer (PNG, JPG, WebP, or GIF, max 5MB).
-                </span>
+
+                <div className={styles.avatarControls}>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleAvatarFileChange}
+                    accept="image/png, image/jpeg, image/jpg, image/webp, image/gif"
+                    style={{ display: 'none' }}
+                  />
+                  <div className={styles.avatarButtons}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      icon={<Upload size={14} />}
+                    >
+                      Choose Image File
+                    </Button>
+
+                    {avatar && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRemoveAvatar}
+                        style={{ color: 'var(--cw-danger)' }}
+                        icon={<Trash2 size={14} />}
+                      >
+                        Remove Photo
+                      </Button>
+                    )}
+                  </div>
+                  <span className={styles.avatarHint}>
+                    Upload a square photo from your device (PNG, JPG, WebP, or GIF, max 5MB).
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
-              Bio
-            </label>
-            <textarea
-              placeholder="A few words about your role or specialization..."
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={3}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 'var(--cw-radius-md)',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-input-bg)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '14px',
-                outline: 'none',
-                resize: 'vertical',
-              }}
-            />
-          </div>
+            <div>
+              <label className={styles.bioLabel}>
+                Bio
+              </label>
+              <textarea
+                placeholder="A few words about your role, specialization, or interests..."
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                rows={3}
+                className={styles.bioTextarea}
+              />
+            </div>
 
-          <div>
-            <Button type="submit" variant="primary" size="md" loading={isUpdatingProfile}>
-              Save Profile Changes
-            </Button>
-          </div>
-        </form>
+            <div className={styles.formActions}>
+              <Button type="submit" variant="primary" size="md" loading={isUpdatingProfile}>
+                Save Profile Changes
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Tab 2: Account & Security */}
       {activeTab === 'account' && (
-        <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '700' }}>Change Password</h3>
-          <p style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Ensure your account is protected with a secure password at least 6 characters long.
-          </p>
-
-          <Input
-            label="Current Password"
-            type={showCurrentPassword ? 'text' : 'password'}
-            required
-            placeholder="Enter current password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            endIcon={
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '2px',
-                  color: 'var(--cw-text-secondary)',
-                }}
-                title={showCurrentPassword ? 'Hide password' : 'Show password'}
-              >
-                {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            }
-          />
-
-          <Input
-            label="New Password"
-            type={showNewPassword ? 'text' : 'password'}
-            required
-            placeholder="At least 6 characters"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            endIcon={
-              <button
-                type="button"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '2px',
-                  color: 'var(--cw-text-secondary)',
-                }}
-                title={showNewPassword ? 'Hide password' : 'Show password'}
-              >
-                {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            }
-          />
-
-          <Input
-            label="Confirm New Password"
-            type={showConfirmPassword ? 'text' : 'password'}
-            required
-            placeholder="Re-enter new password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            endIcon={
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '2px',
-                  color: 'var(--cw-text-secondary)',
-                }}
-                title={showConfirmPassword ? 'Hide password' : 'Show password'}
-              >
-                {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            }
-          />
-
-          <div>
-            <Button type="submit" variant="primary" size="md" loading={isUpdatingPassword}>
-              Update Password
-            </Button>
+        <div className={styles.tabCard}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Password & Security</h2>
+            <p className={styles.sectionDescription}>
+              Ensure your account is protected with a secure password at least 6 characters long.
+            </p>
           </div>
 
-          {/* Danger Zone: Delete Account */}
-          <div
-            style={{
-              marginTop: '32px',
-              padding: '24px',
-              borderRadius: 'var(--cw-radius-lg)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              backgroundColor: 'rgba(239, 68, 68, 0.04)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: 'var(--cw-radius-md)',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                  color: 'var(--cw-danger)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+          {isDemo && (
+            <div
+              style={{
+                padding: '14px 18px',
+                borderRadius: 'var(--cw-radius-md)',
+                backgroundColor: 'var(--cw-bg-surface-secondary)',
+                border: '1px solid var(--cw-border)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                fontSize: '13px',
+                color: 'var(--cw-text-secondary)',
+              }}
+            >
+              <Lock size={16} color="var(--cw-primary-purple)" style={{ flexShrink: 0 }} />
+              <span>
+                Password updates are disabled for demo account <strong>{user?.email}</strong> to preserve reviewer access.
+              </span>
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordSubmit} className={styles.form}>
+            <Input
+              label="Current Password"
+              type={showCurrentPassword ? 'text' : 'password'}
+              required
+              disabled={isDemo}
+              placeholder={isDemo ? 'Locked for demo account' : 'Enter current password'}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              endIcon={
+                !isDemo && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '2px',
+                      color: 'var(--cw-text-secondary)',
+                    }}
+                    title={showCurrentPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                )
+              }
+            />
+
+            <Input
+              label="New Password"
+              type={showNewPassword ? 'text' : 'password'}
+              required
+              disabled={isDemo}
+              placeholder={isDemo ? 'Locked for demo account' : 'At least 6 characters'}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              endIcon={
+                !isDemo && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '2px',
+                      color: 'var(--cw-text-secondary)',
+                    }}
+                    title={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                )
+              }
+            />
+
+            <Input
+              label="Confirm New Password"
+              type={showConfirmPassword ? 'text' : 'password'}
+              required
+              disabled={isDemo}
+              placeholder={isDemo ? 'Locked for demo account' : 'Re-enter new password'}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              endIcon={
+                !isDemo && (
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '2px',
+                      color: 'var(--cw-text-secondary)',
+                    }}
+                    title={showConfirmPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                )
+              }
+            />
+
+            <div className={styles.formActions}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                loading={isUpdatingPassword}
+                disabled={isDemo}
               >
+                {isDemo ? 'Password Updates Locked for Demo' : 'Update Password'}
+              </Button>
+            </div>
+          </form>
+
+          {/* Danger Zone: Delete Account */}
+          <div className={styles.dangerZone}>
+            <div className={styles.dangerHeader}>
+              <div className={styles.dangerIconBadge}>
                 <ShieldAlert size={20} />
               </div>
               <div>
-                <h4 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--cw-danger)', margin: 0 }}>
+                <h3 className={styles.dangerTitle}>
                   Danger Zone: Delete Account
-                </h4>
-                <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-                  Deactivate and delete your account. Your name will be crossed out in all workspaces you belong to.
+                </h3>
+                <span className={styles.dangerDesc}>
+                  {isDemo
+                    ? 'Demo reviewer accounts are permanently protected and cannot be deleted.'
+                    : 'Permanently deactivate and delete your account. Your name will be crossed out across all workspaces.'}
                 </span>
               </div>
             </div>
@@ -532,20 +558,25 @@ export const SettingsPage = () => {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isDemo}
                 onClick={() => setShowDeleteConfirm(true)}
-                style={{ color: 'var(--cw-danger)', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                style={{
+                  color: isDemo ? 'var(--cw-text-tertiary)' : 'var(--cw-danger)',
+                  borderColor: isDemo ? 'var(--cw-border)' : 'rgba(239, 68, 68, 0.4)',
+                  cursor: isDemo ? 'not-allowed' : 'pointer',
+                }}
                 icon={<Trash2 size={14} />}
               >
-                Delete My Account...
+                {isDemo ? 'Demo Accounts Cannot Be Deleted' : 'Delete My Account...'}
               </Button>
             </div>
           </div>
-        </form>
+        </div>
       )}
 
       {/* Delete Account Confirmation Modal */}
       <ConfirmationModal
-        isOpen={showDeleteConfirm}
+        isOpen={showDeleteConfirm && !isDemo}
         onClose={() => {
           setShowDeleteConfirm(false);
           setDeletePassword('');
@@ -593,17 +624,19 @@ export const SettingsPage = () => {
 
       {/* Tab 3: Appearance & Themes */}
       {activeTab === 'appearance' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '700' }}>Theme Preference</h3>
-          <p style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Choose how CrewWeave looks to you. Select between Light, Dark, or System preference.
-          </p>
+        <div className={styles.tabCard}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Theme Preference</h2>
+            <p className={styles.sectionDescription}>
+              Choose how CrewWeave looks to you. Select between Light, Dark, or System preference.
+            </p>
+          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+          <div className={styles.themeGrid}>
             {[
               { id: 'light', label: 'Light', icon: Sun, desc: 'Clean white & pale lavender backgrounds' },
               { id: 'dark', label: 'Dark', icon: Moon, desc: 'High-contrast deep violet surfaces' },
-              { id: 'system', label: 'System', icon: Laptop, desc: 'Syncs with your operating system' },
+              { id: 'system', label: 'System', icon: Laptop, desc: 'Automatically matches your system theme' },
             ].map((theme) => {
               const Icon = theme.icon;
               const isSelected = themeMode === theme.id;
@@ -611,21 +644,33 @@ export const SettingsPage = () => {
                 <div
                   key={theme.id}
                   onClick={() => dispatch(setTheme(theme.id))}
-                  style={{
-                    padding: '20px',
-                    borderRadius: 'var(--cw-radius-lg)',
-                    border: `2px solid ${isSelected ? 'var(--cw-primary-purple)' : 'var(--cw-border)'}`,
-                    backgroundColor: isSelected ? 'var(--cw-bg-active-nav)' : 'var(--cw-card-bg)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className={`${styles.themeCard} ${isSelected ? styles.themeCardActive : ''}`}
                 >
-                  <Icon size={22} color={isSelected ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)'} />
-                  <div style={{ fontSize: '15px', fontWeight: '700' }}>{theme.label}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{theme.desc}</div>
+                  <div className={styles.themeCardHeader}>
+                    <div className={styles.themeIconBadge}>
+                      <Icon size={20} />
+                    </div>
+                    {isSelected && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '20px',
+                          height: '20px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--cw-primary-purple)',
+                          color: '#ffffff',
+                        }}
+                      >
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <div className={styles.themeLabel}>{theme.label}</div>
+                    <div className={styles.themeDesc}>{theme.desc}</div>
+                  </div>
                 </div>
               );
             })}
@@ -635,54 +680,77 @@ export const SettingsPage = () => {
 
       {/* Tab 4: Notifications */}
       {activeTab === 'notifications' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '700' }}>Notification Preferences</h3>
-          <p style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
-            Choose which alerts you want to receive across workspaces.
-          </p>
+        <div className={styles.tabCard}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Notification Preferences</h2>
+            <p className={styles.sectionDescription}>
+              Manage which alerts and digest updates you receive across your workspaces.
+            </p>
+          </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', borderRadius: 'var(--cw-radius-md)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', cursor: 'pointer' }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700' }}>In-App Notifications</div>
-                <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Receive real-time alerts when tasks are moved or comments mention you.</div>
+          <div className={styles.toggleList}>
+            <label className={styles.toggleRow}>
+              <div className={styles.toggleInfo}>
+                <div className={styles.toggleIconBadge}>
+                  <Bell size={18} />
+                </div>
+                <div>
+                  <div className={styles.toggleTitle}>In-App Notifications</div>
+                  <div className={styles.toggleDesc}>
+                    Receive real-time alerts when tasks are assigned, moved, or teammates mention you.
+                  </div>
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={inAppNotifs}
                 onChange={(e) => setInAppNotifs(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: 'var(--cw-primary-purple)' }}
+                className={styles.toggleSwitch}
               />
             </label>
 
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', borderRadius: 'var(--cw-radius-md)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', cursor: 'pointer' }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700' }}>Deadline Reminders</div>
-                <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Receive alerts 24 hours before assigned tasks reach their due date.</div>
+            <label className={styles.toggleRow}>
+              <div className={styles.toggleInfo}>
+                <div className={styles.toggleIconBadge}>
+                  <Clock size={18} />
+                </div>
+                <div>
+                  <div className={styles.toggleTitle}>Deadline Reminders</div>
+                  <div className={styles.toggleDesc}>
+                    Receive timely reminders 24 hours before assigned tasks reach their due date.
+                  </div>
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={deadlineReminders}
                 onChange={(e) => setDeadlineReminders(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: 'var(--cw-primary-purple)' }}
+                className={styles.toggleSwitch}
               />
             </label>
 
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', borderRadius: 'var(--cw-radius-md)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', cursor: 'pointer' }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700' }}>Email Notification Digest</div>
-                <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>Receive invitation emails and daily sprint summary emails.</div>
+            <label className={styles.toggleRow}>
+              <div className={styles.toggleInfo}>
+                <div className={styles.toggleIconBadge}>
+                  <Mail size={18} />
+                </div>
+                <div>
+                  <div className={styles.toggleTitle}>Email Notification Digest</div>
+                  <div className={styles.toggleDesc}>
+                    Receive workspace invitation emails and sprint summary digests.
+                  </div>
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={emailNotifs}
                 onChange={(e) => setEmailNotifs(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: 'var(--cw-primary-purple)' }}
+                className={styles.toggleSwitch}
               />
             </label>
           </div>
 
-          <div>
+          <div className={styles.formActions}>
             <Button variant="primary" size="md" onClick={handleNotificationSave}>
               Save Notification Preferences
             </Button>

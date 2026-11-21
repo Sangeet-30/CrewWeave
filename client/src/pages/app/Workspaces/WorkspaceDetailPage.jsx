@@ -208,15 +208,15 @@ export const WorkspaceDetailPage = () => {
             {workspace?.logo ? (
               <img
                 src={workspace.logo}
-                alt={workspace.name}
+                alt={workspace?.name || 'Workspace'}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : (
-              workspace?.name?.charAt(0).toUpperCase()
+              workspace?.name?.charAt(0).toUpperCase() || 'W'
             )}
           </div>
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: '800' }}>{workspace?.name}</h1>
+            <h1 style={{ fontSize: '24px', fontWeight: '800' }}>{workspace?.name || 'Workspace'}</h1>
             <p style={{ fontSize: '14px', color: 'var(--cw-text-secondary)', marginTop: '2px' }}>
               {workspace?.description || 'Collaborative team workspace'}
             </p>
@@ -361,10 +361,10 @@ export const WorkspaceDetailPage = () => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '700' }}>
-                    {m.user?.name?.charAt(0).toUpperCase()}
+                    {m.user?.name?.charAt(0).toUpperCase() || 'M'}
                   </div>
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: '700' }}>{m.user?.name}</div>
+                    <div style={{ fontSize: '14px', fontWeight: '700' }}>{m.user?.name || 'Member'}</div>
                     <div style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>{m.user?.email}</div>
                   </div>
                 </div>

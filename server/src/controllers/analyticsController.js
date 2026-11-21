@@ -4,6 +4,16 @@ import Project from '../models/Project.js';
 import WorkspaceMember from '../models/WorkspaceMember.js';
 import ActivityLog from '../models/ActivityLog.js';
 
+const STATUS_LABELS = {
+  todo: 'To Do',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+  completed: 'Completed',
+};
+
+const formatStatusLabel = (status) =>
+  STATUS_LABELS[status] || (status ? String(status).replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()) : 'Unknown');
+
 export const getDashboardMetrics = async (req, res, next) => {
   try {
     const { workspaceId } = req.query;
@@ -116,10 +126,36 @@ export const getDashboardMetrics = async (req, res, next) => {
         },
         { $unwind: '$user' },
         {
+          $lookup: {
+            from: 'workspacemembers',
+            let: { uId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$user', '$$uId'] },
+                      { $eq: ['$workspace', wsObjectId] },
+                    ],
+                  },
+                },
+              },
+            ],
+            as: 'memberInfo',
+          },
+        },
+        {
+          $unwind: {
+            path: '$memberInfo',
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
           $project: {
             userId: '$_id',
             name: '$user.name',
             avatar: '$user.avatar',
+            role: { $ifNull: ['$memberInfo.role', 'Member'] },
             totalTasks: 1,
             completedTasks: 1,
             pendingTasks: 1,
@@ -154,6 +190,7 @@ export const getDashboardMetrics = async (req, res, next) => {
           Task.countDocuments({ project: p._id, status: TASK_STATUS.COMPLETED }),
         ]);
         return {
+          _id: p._id,
           name: p.name,
           progress: total > 0 ? Math.round((comp / total) * 100) : 0,
           totalTasks: total,
@@ -177,7 +214,7 @@ export const getDashboardMetrics = async (req, res, next) => {
           completionRate,
         },
         statusDistribution: statusDistribution.map((s) => ({
-          name: s._id.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+          name: formatStatusLabel(s._id),
           value: s.count,
           status: s._id,
         })),
@@ -258,9 +295,36 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
         },
         { $unwind: '$user' },
         {
+          $lookup: {
+            from: 'workspacemembers',
+            let: { uId: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$user', '$$uId'] },
+                      { $eq: ['$workspace', wsObjectId] },
+                    ],
+                  },
+                },
+              },
+            ],
+            as: 'memberInfo',
+          },
+        },
+        {
+          $unwind: {
+            path: '$memberInfo',
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
           $project: {
+            userId: '$_id',
             name: '$user.name',
             avatar: '$user.avatar',
+            role: { $ifNull: ['$memberInfo.role', 'Member'] },
             totalTasks: 1,
             completedTasks: 1,
             pendingTasks: 1,
@@ -318,8 +382,18 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
         pendingTasks,
         overdueTasks,
         completionRate,
-        statusBreakdown,
-        priorityBreakdown,
+        statusBreakdown: statusBreakdown.map((s) => ({
+          _id: s._id,
+          status: s._id,
+          name: formatStatusLabel(s._id),
+          count: s.count,
+        })),
+        priorityBreakdown: priorityBreakdown.map((p) => ({
+          _id: p._id,
+          priority: p._id,
+          name: p._id.charAt(0).toUpperCase() + p._id.slice(1),
+          count: p.count,
+        })),
         teamWorkload,
         projectProgress,
         monthlyProductivity,
@@ -372,8 +446,18 @@ export const getProjectAnalytics = async (req, res, next) => {
         completedTasks,
         overdueTasks,
         progress: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,
-        statusBreakdown,
-        priorityBreakdown,
+        statusBreakdown: statusBreakdown.map((s) => ({
+          _id: s._id,
+          status: s._id,
+          name: formatStatusLabel(s._id),
+          count: s.count,
+        })),
+        priorityBreakdown: priorityBreakdown.map((p) => ({
+          _id: p._id,
+          priority: p._id,
+          name: p._id.charAt(0).toUpperCase() + p._id.slice(1),
+          count: p.count,
+        })),
         recentActivity,
       },
     });

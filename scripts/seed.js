@@ -54,6 +54,7 @@ export const seedDatabase = async () => {
         avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&h=256&q=80',
         bio: 'Product Architect & Engineering Lead at CrewWeave.',
         isVerified: true,
+        isDemo: true,
         preferences: { theme: 'light' },
       },
       {
@@ -63,6 +64,7 @@ export const seedDatabase = async () => {
         avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=256&h=256&q=80',
         bio: 'Senior Technical Product Manager.',
         isVerified: true,
+        isDemo: true,
         preferences: { theme: 'light' },
       },
       {
@@ -72,6 +74,7 @@ export const seedDatabase = async () => {
         avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&h=256&q=80',
         bio: 'Senior Full-Stack Engineer specializing in real-time systems.',
         isVerified: true,
+        isDemo: true,
         preferences: { theme: 'dark' },
       },
       {
@@ -81,6 +84,7 @@ export const seedDatabase = async () => {
         avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&h=256&q=80',
         bio: 'Lead UI/UX Designer & Design Systems advocate.',
         isVerified: true,
+        isDemo: true,
         preferences: { theme: 'light' },
       },
       {
@@ -90,11 +94,21 @@ export const seedDatabase = async () => {
         avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&h=256&q=80',
         bio: 'Cloud Architect & DevOps Infrastructure Lead.',
         isVerified: true,
+        isDemo: true,
         preferences: { theme: 'dark' },
+      },
+      {
+        name: 'Sangeet',
+        email: 'sangeet1@gmail.com',
+        passwordHash,
+        avatar: '',
+        bio: 'Full-Stack Developer & Workspace Manager.',
+        isVerified: true,
+        preferences: { theme: 'light' },
       },
     ]);
 
-    const [alex, sarah, marcus, elena, david] = users;
+    const [alex, sarah, marcus, elena, david, sangeet] = users;
 
     console.log('[Seed] Creating flagship workspace "CrewWeave HQ"...');
     const workspace = await Workspace.create({
@@ -112,19 +126,38 @@ export const seedDatabase = async () => {
     await WorkspaceMember.create([
       { workspace: workspace._id, user: alex._id, role: ROLES.OWNER },
       { workspace: workspace._id, user: sarah._id, role: ROLES.MANAGER, invitedBy: alex._id },
+      { workspace: workspace._id, user: sangeet._id, role: ROLES.MANAGER, invitedBy: alex._id },
       { workspace: workspace._id, user: marcus._id, role: ROLES.TEAM_LEADER, invitedBy: alex._id },
       { workspace: workspace._id, user: elena._id, role: ROLES.MEMBER, invitedBy: sarah._id },
       { workspace: workspace._id, user: david._id, role: ROLES.VIEWER, invitedBy: sarah._id },
     ]);
 
+    console.log('[Seed] Creating personal workspace for Sangeet...');
+    const sangeetWorkspace = await Workspace.create({
+      name: "Sangeet's Workspace",
+      description: 'Personal collaborative workspace in CrewWeave.',
+      owner: sangeet._id,
+      settings: {
+        brandColor: '#6847E8',
+        defaultRole: 'Member',
+        allowMemberInvites: true,
+      },
+    });
+
+    await WorkspaceMember.create({
+      workspace: sangeetWorkspace._id,
+      user: sangeet._id,
+      role: ROLES.OWNER,
+    });
+
     console.log('[Seed] Creating project portfolios...');
     const project1 = await Project.create({
       workspace: workspace._id,
-      name: 'CrewWeave 2.0 Web Platform',
+      name: 'CrewWeave Web Platform',
       description: 'Next-generation MERN collaborative workspace with Kanban boards, live presence, and deep analytics.',
       coverImage: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
       owner: alex._id,
-      members: [alex._id, sarah._id, marcus._id, elena._id, david._id],
+      members: [alex._id, sarah._id, sangeet._id, marcus._id, elena._id, david._id],
       status: PROJECT_STATUS.IN_PROGRESS,
       priority: PROJECT_PRIORITY.URGENT,
       startDate: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
@@ -136,8 +169,8 @@ export const seedDatabase = async () => {
       name: 'Design System & Component Library',
       description: 'Tokenized purple & lavender component system built for high density and accessible interactions.',
       coverImage: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=800&q=80',
-      owner: elena._id,
-      members: [elena._id, alex._id, marcus._id],
+      owner: sarah._id,
+      members: [sarah._id, elena._id, alex._id, marcus._id],
       status: PROJECT_STATUS.IN_PROGRESS,
       priority: PROJECT_PRIORITY.HIGH,
       startDate: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000),
@@ -149,12 +182,24 @@ export const seedDatabase = async () => {
       name: 'Cloud Infrastructure & Security',
       description: 'Zero-trust RBAC authorization, automated backup pipelines, and rate-limited endpoints.',
       coverImage: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=800&q=80',
-      owner: david._id,
-      members: [david._id, alex._id, marcus._id],
+      owner: alex._id,
+      members: [alex._id, david._id, marcus._id],
       status: PROJECT_STATUS.COMPLETED,
       priority: PROJECT_PRIORITY.MEDIUM,
       startDate: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
       dueDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+    });
+
+    const project4 = await Project.create({
+      workspace: workspace._id,
+      name: 'Testing & QA Project',
+      description: 'Sandbox project for testing creator permissions, task completion locks, and deadline validation.',
+      owner: sangeet._id,
+      members: [sangeet._id, alex._id, sarah._id],
+      status: PROJECT_STATUS.IN_PROGRESS,
+      priority: PROJECT_PRIORITY.HIGH,
+      startDate: new Date(),
+      dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     });
 
     console.log('[Seed] Populating project tasks across Kanban workflow...');
@@ -265,6 +310,21 @@ export const seedDatabase = async () => {
       },
     ]);
 
+    await Task.create({
+      workspace: workspace._id,
+      project: project4._id,
+      title: 'Verify creator-only completion and task lock',
+      description: 'Test that only the project creator can mark project as completed and reopen it, and that tasks become locked when completed.',
+      status: TASK_STATUS.TODO,
+      priority: TASK_PRIORITY.HIGH,
+      assignee: sangeet._id,
+      reporter: sangeet._id,
+      labels: ['Testing', 'QA'],
+      order: 0,
+      startDate: new Date(),
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+
     console.log('[Seed] Linking task comments & dependencies...');
     const [taskDnd, , taskSocket, taskCharts, , , taskTheme] = tasksP1;
 
@@ -341,10 +401,26 @@ export const seedDatabase = async () => {
       {
         workspace: workspace._id,
         project: project1._id,
-        actor: sarah._id,
-        action: 'created project "CrewWeave 2.0 Web Platform"',
+        actor: alex._id,
+        action: 'created project "CrewWeave Web Platform"',
         entityType: 'project',
         entityId: project1._id,
+      },
+      {
+        workspace: workspace._id,
+        project: project2._id,
+        actor: sarah._id,
+        action: 'created project "Design System & Component Library"',
+        entityType: 'project',
+        entityId: project2._id,
+      },
+      {
+        workspace: workspace._id,
+        project: project3._id,
+        actor: alex._id,
+        action: 'created project "Cloud Infrastructure & Security"',
+        entityType: 'project',
+        entityId: project3._id,
       },
       {
         workspace: workspace._id,

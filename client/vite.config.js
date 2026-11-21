@@ -31,6 +31,21 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('recharts')) return 'vendor-charts';
+              if (id.includes('@dnd-kit')) return 'vendor-dnd';
+              if (id.includes('lucide-react')) return 'vendor-icons';
+              if (id.includes('react') || id.includes('redux')) return 'vendor-core';
+            }
+          },
+        },
+      },
+      chunkSizeWarningLimit: 800,
+    },
     test: {
       globals: true,
       environment: 'jsdom',

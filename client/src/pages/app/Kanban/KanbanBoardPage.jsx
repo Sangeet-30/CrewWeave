@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -7,6 +7,9 @@ import {
   useSensor,
   useSensors,
   closestCorners,
+  pointerWithin,
+  useDroppable,
+  DragOverlay,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -22,6 +25,8 @@ import {
   MessageSquare,
   Link2,
   Download,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -32,6 +37,7 @@ import {
 import { openModal, openTaskDrawer, addToast } from '../../../features/ui/uiSlice';
 import useWorkspaceRole from '../../../hooks/useWorkspaceRole';
 import { exportTasksToCsv } from '../../../utils/exportUtils';
+import { isTaskOverdue } from '../../../utils';
 import Button from '../../../components/ui/Button/Button';
 import Badge from '../../../components/ui/Badge/Badge';
 import Skeleton from '../../../components/ui/Skeleton/Skeleton';
@@ -44,31 +50,68 @@ const COLUMNS = [
   { id: 'completed', label: 'Completed', color: '#16A36A' },
 ];
 
-const SortableTaskCard = ({ task, onTaskClick, canMove = true }) => {
+const SortableTaskCard = ({ task, onTaskClick, canMove = true, isOverlay = false }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task._id,
-    disabled: !canMove,
+    disabled: !canMove || isOverlay,
   });
+
+  const isOverdue = isTaskOverdue(task);
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
+    borderLeft: isOverdue ? '4px solid var(--cw-danger)' : undefined,
+    opacity: isDragging ? 0.35 : 1,
+    cursor: canMove ? 'grab' : 'pointer',
+    ...(isOverlay
+      ? {
+          boxShadow: '0 12px 28px rgba(0, 0, 0, 0.22)',
+          borderColor: 'var(--cw-primary-purple)',
+          cursor: 'grabbing',
+          transform: 'rotate(2deg)',
+        }
+      : {}),
   };
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      {...attributes}
-      {...listeners}
+      {...(isOverlay ? {} : attributes)}
+      {...(isOverlay ? {} : listeners)}
       className={`${styles.taskCard} ${isDragging ? styles.dragging : ''}`}
-      onClick={() => onTaskClick(task._id)}
+      onClick={() => {
+        if (!isOverlay && onTaskClick) {
+          onTaskClick(task._id);
+        }
+      }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Badge variant={task.priority}>{task.priority}</Badge>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <Badge variant={task.priority}>{task.priority}</Badge>
+          {isOverdue && (
+            <Badge variant="overdue" withDot>
+              <AlertTriangle size={10} style={{ marginRight: '2px' }} />
+              Overdue
+            </Badge>
+          )}
+        </div>
         {task.dueDate && (
-          <span style={{ fontSize: '11px', color: 'var(--cw-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <Calendar size={12} /> {format(new Date(task.dueDate), 'MMM d')}
+          <span style={{
+            fontSize: '11px',
+            fontWeight: isOverdue ? '700' : '500',
+            color: isOverdue ? 'var(--cw-danger)' : 'var(--cw-text-secondary)',
+            backgroundColor: isOverdue ? 'var(--cw-danger-bg)' : 'transparent',
+            padding: isOverdue ? '2px 5px' : '0',
+            borderRadius: 'var(--cw-radius-sm)',
+            border: isOverdue ? '1px solid rgba(220, 38, 38, 0.25)' : 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '3px'
+          }}>
+            {isOverdue ? <AlertTriangle size={11} color="var(--cw-danger)" /> : <Calendar size={12} />}
+            {format(new Date(task.dueDate), 'MMM d')}
           </span>
         )}
       </div>
@@ -90,11 +133,80 @@ const SortableTaskCard = ({ task, onTaskClick, canMove = true }) => {
         </div>
 
         {task.assignee && (
-          <div className={styles.avatarMini} title={`Assigned to ${task.assignee.name}`}>
-            {task.assignee.name?.charAt(0).toUpperCase()}
+          <div className={styles.avatarMini} title={`Assigned to ${task.assignee?.name || 'Assignee'}`}>
+            {(task.assignee?.name || 'U').charAt(0).toUpperCase()}
           </div>
         )}
       </div>
+    </div>
+  );
+};
+
+const KanbanColumn = ({
+  column,
+  columnTasks,
+  canMoveTask,
+  isProjectCompleted,
+  onTaskClick,
+}) => {
+  const { setNodeRef, isOver } = useDroppable({
+    id: column.id,
+    data: {
+      type: 'Column',
+      column,
+    },
+  });
+
+  return (
+    <div key={column.id} id={column.id} className={styles.column}>
+      <div className={styles.columnHeader}>
+        <div className={styles.columnTitle}>
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: column.color }} />
+          <span>{column.label}</span>
+          <Badge variant="neutral">{columnTasks.length}</Badge>
+        </div>
+      </div>
+
+      <SortableContext
+        id={column.id}
+        items={columnTasks.map((t) => t._id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div
+          ref={setNodeRef}
+          className={styles.columnBody}
+          style={{
+            minHeight: '220px',
+            backgroundColor: isOver ? 'rgba(104, 71, 232, 0.06)' : undefined,
+            transition: 'background-color 0.15s ease',
+          }}
+        >
+          {columnTasks.map((task) => (
+            <SortableTaskCard
+              key={task._id}
+              task={task}
+              canMove={canMoveTask && !isProjectCompleted}
+              onTaskClick={onTaskClick}
+            />
+          ))}
+          {columnTasks.length === 0 && (
+            <div
+              style={{
+                padding: '36px 12px',
+                textAlign: 'center',
+                color: isOver ? 'var(--cw-primary-purple)' : 'var(--cw-text-tertiary)',
+                fontSize: '13px',
+                border: isOver ? '1px dashed var(--cw-primary-purple)' : '1px dashed var(--cw-border)',
+                borderRadius: '8px',
+                backgroundColor: isOver ? 'rgba(104, 71, 232, 0.08)' : 'transparent',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {isOver ? 'Drop task here' : 'Drag tasks here'}
+            </div>
+          )}
+        </div>
+      </SortableContext>
     </div>
   );
 };
@@ -106,9 +218,11 @@ export const KanbanBoardPage = () => {
 
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [activeTask, setActiveTask] = useState(null);
 
   const { data: projectData } = useGetProjectQuery(projectId);
   const project = projectData?.data;
+  const isProjectCompleted = project?.status === 'completed';
 
   const { data: tasksData, isLoading } = useGetTasksByProjectQuery({
     projectId,
@@ -118,6 +232,15 @@ export const KanbanBoardPage = () => {
 
   const [moveTaskMutation] = useMoveTaskMutation();
 
+  // Optimistic local tasks state for smooth, instant drag and drop
+  const [localTasks, setLocalTasks] = useState([]);
+
+  useEffect(() => {
+    if (tasksData?.data) {
+      setLocalTasks(tasksData.data);
+    }
+  }, [tasksData]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -126,43 +249,66 @@ export const KanbanBoardPage = () => {
     })
   );
 
-  const tasks = tasksData?.data || [];
+  const collisionDetectionStrategy = (args) => {
+    const pointerCollisions = pointerWithin(args);
+    if (pointerCollisions.length > 0) {
+      return pointerCollisions;
+    }
+    return closestCorners(args);
+  };
+
+  const handleDragStart = (event) => {
+    const { active } = event;
+    const task = localTasks.find((t) => t._id === active.id);
+    if (task) {
+      setActiveTask(task);
+    }
+  };
 
   const handleDragEnd = async (event) => {
-    if (!canMoveTask) return;
+    setActiveTask(null);
+    if (!canMoveTask || isProjectCompleted) return;
     const { active, over } = event;
     if (!over) return;
 
     const activeTaskId = active.id;
     const overId = over.id;
 
-    const activeTask = tasks.find((t) => t._id === activeTaskId);
-    if (!activeTask) return;
+    const draggingTask = localTasks.find((t) => t._id === activeTaskId);
+    if (!draggingTask) return;
 
-    // Check if dropped directly over a column ID
+    // Check if dropped directly over a column ID or over another task
     let destinationStatus = COLUMNS.some((col) => col.id === overId) ? overId : null;
-
-    // Or dropped over another task
     if (!destinationStatus) {
-      const overTask = tasks.find((t) => t._id === overId);
+      const overTask = localTasks.find((t) => t._id === overId);
       if (overTask) {
         destinationStatus = overTask.status;
       }
     }
 
-    if (destinationStatus) {
-      const columnTasks = tasks.filter((t) => t.status === destinationStatus);
-      const newOrder = columnTasks.length;
+    if (!destinationStatus || destinationStatus === draggingTask.status) {
+      return;
+    }
 
-      try {
-        await moveTaskMutation({
-          taskId: activeTaskId,
-          status: destinationStatus,
-          order: newOrder,
-        }).unwrap();
-      } catch (err) {
-        dispatch(addToast({ type: 'error', message: 'Failed to persist task movement' }));
-      }
+    const previousTasks = [...localTasks];
+    const destinationColumnTasks = localTasks.filter((t) => t.status === destinationStatus);
+    const newOrder = destinationColumnTasks.length;
+
+    // Optimistically update local task status
+    setLocalTasks((prev) =>
+      prev.map((t) => (t._id === activeTaskId ? { ...t, status: destinationStatus } : t))
+    );
+
+    try {
+      await moveTaskMutation({
+        taskId: activeTaskId,
+        status: destinationStatus,
+        order: newOrder,
+      }).unwrap();
+    } catch (err) {
+      // Revert on failure
+      setLocalTasks(previousTasks);
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to move task' }));
     }
   };
 
@@ -247,7 +393,14 @@ export const KanbanBoardPage = () => {
             <Badge variant="purple">Viewer Mode (Read-only)</Badge>
           )}
 
-          {canCreateTask && (
+          {isProjectCompleted && (
+            <Badge variant="completed" withDot>
+              <CheckCircle2 size={12} style={{ marginRight: '2px' }} />
+              Project Completed (Locked)
+            </Badge>
+          )}
+
+          {canCreateTask && !isProjectCompleted && (
             <Button
               variant="primary"
               size="sm"
@@ -260,6 +413,34 @@ export const KanbanBoardPage = () => {
         </div>
       </div>
 
+      {/* Completed Banner */}
+      {isProjectCompleted && (
+        <div
+          style={{
+            padding: '12px 18px',
+            borderRadius: 'var(--cw-radius-lg)',
+            backgroundColor: 'rgba(34, 197, 94, 0.1)',
+            border: '1px solid rgba(34, 197, 94, 0.3)',
+            color: 'var(--cw-success)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            marginBottom: '16px',
+            fontSize: '13px',
+            fontWeight: '600',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={18} />
+            <span>This project is marked as Completed. All tasks are closed and locked.</span>
+          </div>
+          <Link to={`/app/projects/${projectId}`}>
+            <Button variant="outline" size="sm">View Project Details</Button>
+          </Link>
+        </div>
+      )}
+
       {/* Dnd-kit Kanban Board Columns */}
       {isLoading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', flex: 1 }}>
@@ -271,59 +452,36 @@ export const KanbanBoardPage = () => {
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetectionStrategy}
+          onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
           <div className={styles.boardContainer}>
             {COLUMNS.map((column) => {
-              const columnTasks = tasks.filter((t) => t.status === column.id);
+              const columnTasks = localTasks.filter((t) => t.status === column.id);
 
               return (
-                <div key={column.id} id={column.id} className={styles.column}>
-                  <div className={styles.columnHeader}>
-                    <div className={styles.columnTitle}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: column.color }} />
-                      <span>{column.label}</span>
-                      <Badge variant="neutral">{columnTasks.length}</Badge>
-                    </div>
-
-                    {canCreateTask && (
-                      <button
-                        type="button"
-                        onClick={() => dispatch(openModal({ modal: 'createTask', data: { projectId, status: column.id } }))}
-                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--cw-text-secondary)', padding: '4px' }}
-                        title={`Add task to ${column.label}`}
-                      >
-                        <Plus size={16} />
-                      </button>
-                    )}
-                  </div>
-
-                  <SortableContext
-                    id={column.id}
-                    items={columnTasks.map((t) => t._id)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <div className={styles.columnBody}>
-                      {columnTasks.map((task) => (
-                        <SortableTaskCard
-                          key={task._id}
-                          task={task}
-                          canMove={canMoveTask}
-                          onTaskClick={(id) => dispatch(openTaskDrawer(id))}
-                        />
-                      ))}
-                      {columnTasks.length === 0 && (
-                        <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--cw-text-tertiary)', fontSize: '13px', border: '1px dashed var(--cw-border)', borderRadius: '8px' }}>
-                          Drag tasks here
-                        </div>
-                      )}
-                    </div>
-                  </SortableContext>
-                </div>
+                <KanbanColumn
+                  key={column.id}
+                  column={column}
+                  columnTasks={columnTasks}
+                  canMoveTask={canMoveTask}
+                  isProjectCompleted={isProjectCompleted}
+                  onTaskClick={(id) => dispatch(openTaskDrawer(id))}
+                />
               );
             })}
           </div>
+
+          <DragOverlay>
+            {activeTask ? (
+              <SortableTaskCard
+                task={activeTask}
+                canMove={false}
+                isOverlay
+              />
+            ) : null}
+          </DragOverlay>
         </DndContext>
       )}
     </div>

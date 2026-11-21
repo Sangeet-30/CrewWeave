@@ -1,7 +1,15 @@
 import Notification from '../models/Notification.js';
+import { runDeadlineReminderCheck } from '../jobs/deadlineReminderJob.js';
+
+let lastReminderCheck = 0;
 
 export const getNotifications = async (req, res, next) => {
   try {
+    if (Date.now() - lastReminderCheck > 30000) {
+      lastReminderCheck = Date.now();
+      runDeadlineReminderCheck().catch(() => {});
+    }
+
     const { unreadOnly, page = 1, limit = 20, workspaceId } = req.query;
 
     const query = { recipient: req.user._id };

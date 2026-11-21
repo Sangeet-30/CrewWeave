@@ -288,6 +288,7 @@ export const api = createApi({
       invalidatesTags: (result, error, { projectId }) => [
         { type: 'Project', id: projectId },
         'Project',
+        'Task',
         'Activity',
         'Analytics',
       ],

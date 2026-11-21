@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -13,6 +13,8 @@ import {
   TrendingUp,
   TrendingDown,
   Zap,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -33,9 +35,27 @@ import Button from '../../../components/ui/Button/Button';
 import Badge from '../../../components/ui/Badge/Badge';
 import Skeleton from '../../../components/ui/Skeleton/Skeleton';
 import EmptyState from '../../../components/ui/EmptyState/EmptyState';
+import { isTaskOverdue } from '../../../utils';
 import styles from './DashboardPage.module.css';
 
-const PIE_COLORS = ['#BCA9FF', '#6847E8', '#F59E0B', '#16A36A'];
+const STATUS_CONFIG = {
+  todo: { label: 'To Do', color: '#BCA9FF' },
+  in_progress: { label: 'In Progress', color: '#6847E8' },
+  in_review: { label: 'In Review', color: '#F59E0B' },
+  completed: { label: 'Completed', color: '#16A36A' },
+};
+
+const getStatusColor = (raw) => {
+  if (!raw) return '#94A3B8';
+  const key = String(raw).toLowerCase().replace(/[\s-]+/g, '_');
+  return STATUS_CONFIG[key]?.color || '#94A3B8';
+};
+
+const getStatusLabel = (raw) => {
+  if (!raw) return 'Unknown';
+  const key = String(raw).toLowerCase().replace(/[\s-]+/g, '_');
+  return STATUS_CONFIG[key]?.label || raw;
+};
 
 export const DashboardPage = () => {
   const dispatch = useDispatch();
@@ -51,6 +71,54 @@ export const DashboardPage = () => {
 
   const data = metricsData?.data;
   const summary = data?.summary || {};
+
+  const [deadlinesFilter, setDeadlinesFilter] = useState('all'); // 'all' | 'urgent'
+  const [isDeadlinesExpanded, setIsDeadlinesExpanded] = useState(false);
+
+  const rawDeadlines = data?.upcomingDeadlines || [];
+
+  const urgentDeadlinesCount = useMemo(() => {
+    return rawDeadlines.filter(
+      (t) => t.priority === 'urgent' || t.priority === 'high' || isTaskOverdue(t)
+    ).length;
+  }, [rawDeadlines]);
+
+  const filteredDeadlines = useMemo(() => {
+    if (deadlinesFilter === 'urgent') {
+      return rawDeadlines.filter(
+        (t) => t.priority === 'urgent' || t.priority === 'high' || isTaskOverdue(t)
+      );
+    }
+    return rawDeadlines;
+  }, [rawDeadlines, deadlinesFilter]);
+
+  const visibleDeadlines = useMemo(() => {
+    if (isDeadlinesExpanded) return filteredDeadlines;
+    return filteredDeadlines.slice(0, 3);
+  }, [filteredDeadlines, isDeadlinesExpanded]);
+
+  const sortedStatusDistribution = useMemo(() => {
+    if (!data?.statusDistribution) return [];
+    const CANONICAL_ORDER = ['todo', 'in_progress', 'in_review', 'completed'];
+
+    return [...data.statusDistribution]
+      .sort((a, b) => {
+        const keyA = (a.status || a.name || '').toLowerCase().replace(/[\s-]+/g, '_');
+        const keyB = (b.status || b.name || '').toLowerCase().replace(/[\s-]+/g, '_');
+        const idxA = CANONICAL_ORDER.indexOf(keyA);
+        const idxB = CANONICAL_ORDER.indexOf(keyB);
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      })
+      .map((item) => {
+        const rawStatus = (item.status || item.name || '').toLowerCase().replace(/[\s-]+/g, '_');
+        return {
+          ...item,
+          name: getStatusLabel(rawStatus),
+          status: rawStatus,
+          color: getStatusColor(rawStatus),
+        };
+      });
+  }, [data?.statusDistribution]);
 
   // Time-based greeting
   const greeting = useMemo(() => {
@@ -223,14 +291,17 @@ export const DashboardPage = () => {
         {/* Weekly Completion Line Chart */}
         <div className={styles.chartCard}>
           <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>Weekly Task Completion</span>
-            <Badge variant="purple"><TrendingUp size={12} /> Live Trend</Badge>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <TrendingUp size={16} color="var(--cw-primary-purple)" />
+              <span className={styles.cardTitle}>Weekly Task Completion</span>
+            </div>
+            <Badge variant="purple"><TrendingUp size={12} style={{ marginRight: '3px' }} /> Live Trend</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 260 }}>
+          <div style={{ width: '100%', height: 230 }}>
             {data?.weeklyCompletion?.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.weeklyCompletion}>
+                <LineChart data={data.weeklyCompletion} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <XAxis dataKey="_id" stroke="var(--cw-text-secondary)" fontSize={12} />
                   <YAxis stroke="var(--cw-text-secondary)" fontSize={12} allowDecimals={false} />
                   <Tooltip
@@ -245,10 +316,10 @@ export const DashboardPage = () => {
                   <Line
                     type="monotone"
                     dataKey="completed"
-                    stroke="#6847E8"
+                    stroke="#16A36A"
                     strokeWidth={3}
-                    dot={{ fill: '#6847E8', r: 4 }}
-                    activeDot={{ r: 6, fill: '#9275FF' }}
+                    dot={{ fill: '#16A36A', r: 4 }}
+                    activeDot={{ r: 6, fill: '#16A36A' }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -263,35 +334,57 @@ export const DashboardPage = () => {
         {/* Task Status Distribution Donut */}
         <div className={styles.chartCard}>
           <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>Status Breakdown</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FolderKanban size={16} color="var(--cw-primary-purple)" />
+              <span className={styles.cardTitle}>Status Breakdown</span>
+            </div>
+            <Badge variant="neutral">{summary.totalTasks || 0} Total</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 220, position: 'relative' }}>
-            {data?.statusDistribution?.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.statusDistribution}
-                    innerRadius={55}
-                    outerRadius={80}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {data.statusDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--cw-chart-tooltip-bg)',
-                      borderColor: 'var(--cw-border)',
-                      borderRadius: '8px',
-                      color: 'var(--cw-text-primary)',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+          <div style={{ width: '100%', height: 180, position: 'relative' }}>
+            {sortedStatusDistribution.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                    <Pie
+                      data={sortedStatusDistribution}
+                      innerRadius={48}
+                      outerRadius={72}
+                      paddingAngle={4}
+                      dataKey="value"
+                      cx="50%"
+                      cy="50%"
+                    >
+                      {sortedStatusDistribution.map((entry) => (
+                        <Cell key={`cell-${entry.status}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val, name) => [`${val} tasks`, name]}
+                      contentStyle={{
+                        backgroundColor: 'var(--cw-chart-tooltip-bg)',
+                        borderColor: 'var(--cw-border)',
+                        borderRadius: '8px',
+                        color: 'var(--cw-text-primary)',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    textAlign: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div style={{ fontSize: '18px', fontWeight: '800', lineHeight: 1 }}>{summary.totalTasks || 0}</div>
+                  <div style={{ fontSize: '10px', color: 'var(--cw-text-tertiary)', marginTop: '2px' }}>Tasks</div>
+                </div>
+              </>
             ) : (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cw-text-tertiary)', fontSize: '13px' }}>
                 No tasks available yet.
@@ -300,11 +393,12 @@ export const DashboardPage = () => {
           </div>
 
           {/* Legend */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', fontSize: '12px' }}>
-            {(data?.statusDistribution || []).map((s, idx) => (
-              <span key={s.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }} />
-                {s.name}: {s.value}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', justifyContent: 'center', fontSize: '12px', marginTop: 'auto', paddingTop: '6px' }}>
+            {sortedStatusDistribution.map((s) => (
+              <span key={s.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: s.color }} />
+                <span style={{ color: 'var(--cw-text-secondary)' }}>{s.name}:</span>
+                <strong style={{ color: 'var(--cw-text-primary)' }}>{s.value}</strong>
               </span>
             ))}
           </div>
@@ -316,26 +410,51 @@ export const DashboardPage = () => {
         {/* Project Progress */}
         <div className={styles.chartCard}>
           <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>Active Projects</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FolderKanban size={16} color="var(--cw-primary-purple)" />
+              <span className={styles.cardTitle}>Active Projects</span>
+            </div>
             <Link to="/app/projects" style={{ fontSize: '12px', fontWeight: '600', color: 'var(--cw-text-brand)' }}>
-              View all
+              View all →
             </Link>
           </div>
 
           <div className={styles.listGroup}>
-            {(data?.projectProgress || []).map((p) => (
-              <div key={p.name} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: '600' }}>
-                  <span>{p.name}</span>
-                  <span style={{ color: 'var(--cw-text-brand)' }}>{p.progress}%</span>
-                </div>
-                <div style={{ height: '6px', width: '100%', backgroundColor: 'var(--cw-bg-surface-secondary)', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${p.progress}%`, backgroundColor: 'var(--cw-primary-purple)', borderRadius: '3px' }} />
-                </div>
-              </div>
-            ))}
+            {(data?.projectProgress || []).map((p) => {
+              const isDone = p.progress === 100;
+              return (
+                <Link
+                  to={`/app/projects/${p._id || ''}`}
+                  key={p._id || p.name}
+                  className={styles.projectItem}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--cw-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                      {p.name}
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: '700', color: isDone ? 'var(--cw-success)' : 'var(--cw-text-brand)', flexShrink: 0 }}>
+                      {p.totalTasks > 0 ? (
+                        <span style={{ fontSize: '11px', fontWeight: '500', color: 'var(--cw-text-tertiary)', marginRight: '4px' }}>
+                          {p.completedTasks}/{p.totalTasks} •
+                        </span>
+                      ) : null}
+                      {p.progress}%
+                    </span>
+                  </div>
+                  <div className={styles.progressTrack}>
+                    <div
+                      className={styles.progressBar}
+                      style={{
+                        width: `${p.progress}%`,
+                        backgroundColor: isDone ? 'var(--cw-success)' : 'var(--cw-primary-purple)',
+                      }}
+                    />
+                  </div>
+                </Link>
+              );
+            })}
             {(!data?.projectProgress || data.projectProgress.length === 0) && (
-              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '16px 0' }}>
+              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '24px 0' }}>
                 No active projects found.
               </div>
             )}
@@ -344,63 +463,210 @@ export const DashboardPage = () => {
 
         {/* Upcoming Deadlines */}
         <div className={styles.chartCard}>
-          <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>Upcoming Deadlines</span>
-            <Link to="/app/calendar" style={{ fontSize: '12px', fontWeight: '600', color: 'var(--cw-text-brand)' }}>
-              Calendar
-            </Link>
+          <div className={styles.cardHeader} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={16} color="var(--cw-primary-purple)" />
+                <span className={styles.cardTitle}>Upcoming Deadlines</span>
+              </div>
+              <Link to="/app/calendar" style={{ fontSize: '12px', fontWeight: '600', color: 'var(--cw-text-brand)' }}>
+                Calendar →
+              </Link>
+            </div>
+
+            {/* Filter Pills: All vs Main Urgent */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setDeadlinesFilter('all')}
+                style={{
+                  padding: '3px 10px',
+                  fontSize: '11px',
+                  fontWeight: deadlinesFilter === 'all' ? '700' : '500',
+                  borderRadius: 'var(--cw-radius-full)',
+                  border: '1px solid',
+                  borderColor: deadlinesFilter === 'all' ? 'var(--cw-primary-purple)' : 'var(--cw-border)',
+                  backgroundColor: deadlinesFilter === 'all' ? 'rgba(104, 71, 232, 0.12)' : 'var(--cw-bg-surface-secondary)',
+                  color: deadlinesFilter === 'all' ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                All ({rawDeadlines.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeadlinesFilter('urgent')}
+                style={{
+                  padding: '3px 10px',
+                  fontSize: '11px',
+                  fontWeight: deadlinesFilter === 'urgent' ? '700' : '500',
+                  borderRadius: 'var(--cw-radius-full)',
+                  border: '1px solid',
+                  borderColor: deadlinesFilter === 'urgent' ? 'var(--cw-danger)' : 'var(--cw-border)',
+                  backgroundColor: deadlinesFilter === 'urgent' ? 'rgba(239, 68, 68, 0.12)' : 'var(--cw-bg-surface-secondary)',
+                  color: deadlinesFilter === 'urgent' ? 'var(--cw-danger)' : 'var(--cw-text-secondary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  transition: 'all 0.15s ease',
+                }}
+                title="Show only Urgent & High priority tasks"
+              >
+                <AlertTriangle size={11} />
+                Urgent ({urgentDeadlinesCount})
+              </button>
+            </div>
           </div>
 
           <div className={styles.listGroup}>
-            {(data?.upcomingDeadlines || []).map((t) => (
-              <div
-                key={t._id}
-                className={styles.listItem}
-                onClick={() => dispatch(openTaskDrawer(t._id))}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: '600' }}>{t.title}</div>
-                  <div style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>{t.project?.name}</div>
+            {visibleDeadlines.map((t) => {
+              const isOverdue = isTaskOverdue(t);
+
+              return (
+                <div
+                  key={t._id}
+                  className={styles.listItem}
+                  onClick={() => dispatch(openTaskDrawer(t._id))}
+                  style={{ borderLeft: isOverdue ? '3px solid var(--cw-danger)' : undefined }}
+                >
+                  <div style={{ minWidth: 0, flex: 1, paddingRight: '8px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {t.title}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                      {t.project?.name || 'Project'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    {t.priority && (t.priority === 'urgent' || t.priority === 'high') && (
+                      <Badge variant={t.priority}>{t.priority}</Badge>
+                    )}
+                    {isOverdue && (
+                      <Badge variant="overdue" withDot>
+                        <AlertTriangle size={10} style={{ marginRight: '2px' }} /> Overdue
+                      </Badge>
+                    )}
+                    <Badge variant={isOverdue ? 'overdue' : 'neutral'}>
+                      {t.dueDate ? format(new Date(t.dueDate), 'MMM d') : 'No date'}
+                    </Badge>
+                  </div>
                 </div>
-                <Badge variant="neutral">
-                  {t.dueDate ? format(new Date(t.dueDate), 'MMM d') : 'No date'}
-                </Badge>
-              </div>
-            ))}
-            {(!data?.upcomingDeadlines || data.upcomingDeadlines.length === 0) && (
-              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '16px 0' }}>
-                No upcoming deadlines.
+              );
+            })}
+
+            {visibleDeadlines.length === 0 && (
+              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '24px 0' }}>
+                {deadlinesFilter === 'urgent' ? 'No urgent deadlines right now.' : 'No upcoming deadlines.'}
               </div>
             )}
           </div>
+
+          {/* Expand / Collapse Toggle if more than 3 tasks */}
+          {filteredDeadlines.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setIsDeadlinesExpanded(!isDeadlinesExpanded)}
+              style={{
+                marginTop: 'auto',
+                padding: '6px 12px',
+                background: 'transparent',
+                border: '1px solid var(--cw-border)',
+                borderRadius: 'var(--cw-radius-md)',
+                color: 'var(--cw-text-secondary)',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '5px',
+                width: '100%',
+                flexShrink: 0,
+                transition: 'all var(--cw-transition-fast)',
+              }}
+            >
+              {isDeadlinesExpanded ? (
+                <>
+                  <span>Show Top 3</span>
+                  <ChevronUp size={14} />
+                </>
+              ) : (
+                <>
+                  <span>Show All ({filteredDeadlines.length - 3} more)</span>
+                  <ChevronDown size={14} />
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Team Workload */}
         <div className={styles.chartCard}>
           <div className={styles.cardHeader}>
-            <span className={styles.cardTitle}>Team Workload</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Users size={16} color="var(--cw-primary-purple)" />
+              <span className={styles.cardTitle}>Team Workload</span>
+            </div>
             <Link to="/app/members" style={{ fontSize: '12px', fontWeight: '600', color: 'var(--cw-text-brand)' }}>
-              Members
+              Members →
             </Link>
           </div>
 
           <div className={styles.listGroup}>
             {(data?.teamWorkload || []).map((m) => (
-              <div key={m.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700' }}>
+              <div
+                key={m.userId || m.name}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  backgroundColor: 'var(--cw-bg-surface-secondary)',
+                  border: '1px solid var(--cw-border-subtle)',
+                  minWidth: 0,
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1, paddingRight: '4px' }}>
+                  <div
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--cw-primary-purple)',
+                      color: '#FFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '12px',
+                      fontWeight: '700',
+                      flexShrink: 0,
+                    }}
+                  >
                     {m.name?.charAt(0).toUpperCase()}
                   </div>
-                  <span style={{ fontSize: '13px', fontWeight: '600' }}>{m.name}</span>
+                  <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                      {m.name}
+                    </span>
+                    {m.role && (
+                      <span style={{ fontSize: '10px', fontWeight: '500', color: 'var(--cw-text-tertiary)', textTransform: 'capitalize', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '1px' }}>
+                        {m.role}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                   <Badge variant="in_progress">{m.pendingTasks} active</Badge>
                   <Badge variant="completed">{m.completedTasks} done</Badge>
                 </div>
               </div>
             ))}
             {(!data?.teamWorkload || data.teamWorkload.length === 0) && (
-              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '16px 0' }}>
+              <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', textAlign: 'center', padding: '24px 0' }}>
                 No assigned tasks yet.
               </div>
             )}

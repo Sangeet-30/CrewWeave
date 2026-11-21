@@ -18,6 +18,7 @@ import Button from '../../../components/ui/Button/Button';
 import Badge from '../../../components/ui/Badge/Badge';
 import Skeleton from '../../../components/ui/Skeleton/Skeleton';
 import EmptyState from '../../../components/ui/EmptyState/EmptyState';
+import { isTaskOverdue } from '../../../utils';
 
 export const MyTasksPage = () => {
   const dispatch = useDispatch();
@@ -48,6 +49,13 @@ export const MyTasksPage = () => {
 
   const handleToggleComplete = async (e, task) => {
     e.stopPropagation();
+    if (task.project?.status === 'completed') {
+      dispatch(addToast({
+        type: 'info',
+        message: 'This task belongs to a completed project and cannot be edited. Reopen the project to make changes.',
+      }));
+      return;
+    }
     const nextStatus = task.status === 'completed' ? 'todo' : 'completed';
     try {
       await updateTaskMutation({ taskId: task._id, status: nextStatus }).unwrap();
@@ -56,7 +64,28 @@ export const MyTasksPage = () => {
         message: nextStatus === 'completed' ? 'Task completed! 🎉' : 'Task reopened',
       }));
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: 'Failed to update task' }));
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to update task' }));
+    }
+  };
+
+  const handleStatusChange = async (e, task) => {
+    e.stopPropagation();
+    if (task.project?.status === 'completed') {
+      dispatch(addToast({
+        type: 'info',
+        message: 'This task belongs to a completed project and cannot be edited. Reopen the project to make changes.',
+      }));
+      return;
+    }
+    const newStatus = e.target.value;
+    try {
+      await updateTaskMutation({ taskId: task._id, status: newStatus }).unwrap();
+      dispatch(addToast({
+        type: 'success',
+        message: `Status updated to ${newStatus.replace('_', ' ')}`,
+      }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to update status' }));
     }
   };
 
@@ -216,99 +245,221 @@ export const MyTasksPage = () => {
       ) : viewMode === 'list' ? (
         /* List View */
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {tasks.map((task) => (
-            <div
-              key={task._id}
-              onClick={() => dispatch(openTaskDrawer(task._id))}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '14px 18px',
-                borderRadius: 'var(--cw-radius-lg)',
-                backgroundColor: 'var(--cw-card-bg)',
-                border: '1px solid var(--cw-card-border)',
-                boxShadow: 'var(--cw-shadow-sm)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1 }}>
-                <input
-                  type="checkbox"
-                  checked={task.status === 'completed'}
-                  onChange={(e) => handleToggleComplete(e, task)}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--cw-primary-purple)' }}
-                />
+          {tasks.map((task) => {
+            const isOverdue = isTaskOverdue(task);
+            const isProjectCompleted = task.project?.status === 'completed';
+
+            return (
+              <div
+                key={task._id}
+                onClick={() => dispatch(openTaskDrawer(task._id))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 18px',
+                  borderRadius: 'var(--cw-radius-lg)',
+                  backgroundColor: 'var(--cw-card-bg)',
+                  border: isProjectCompleted
+                    ? '1px solid rgba(34, 197, 94, 0.3)'
+                    : '1px solid var(--cw-card-border)',
+                  borderLeft: isOverdue ? '4px solid var(--cw-danger)' : undefined,
+                  boxShadow: 'var(--cw-shadow-sm)',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1 }}>
+                  <input
+                    type="checkbox"
+                    checked={task.status === 'completed'}
+                    disabled={isProjectCompleted}
+                    onChange={(e) => handleToggleComplete(e, task)}
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      cursor: isProjectCompleted ? 'not-allowed' : 'pointer',
+                      accentColor: 'var(--cw-primary-purple)',
+                      opacity: isProjectCompleted ? 0.6 : 1,
+                    }}
+                    title={isProjectCompleted ? "Project is completed (locked)" : "Toggle complete"}
+                  />
+                  <div>
+                    <div style={{
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: 'var(--cw-text-primary)',
+                      textDecoration: task.status === 'completed' ? 'line-through' : 'none',
+                      opacity: task.status === 'completed' ? 0.7 : 1,
+                    }}>
+                      {task.title}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>{task.project?.name || 'Project Task'}</span>
+                      {isProjectCompleted && (
+                        <span style={{ color: 'var(--cw-success)', fontWeight: '600' }}>
+                          🔒 Project Completed
+                        </span>
+                      )}
+                      {(task.assignee?.isDeleted || task.assignee?.isActive === false) && (
+                        <span style={{ color: 'var(--cw-text-tertiary)', textDecoration: 'line-through' }}>
+                          ❌ Deleted Assignee
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {isOverdue && (
+                    <Badge variant="overdue" withDot>
+                      <AlertTriangle size={11} style={{ marginRight: '2px' }} /> Overdue
+                    </Badge>
+                  )}
+                  <Badge variant={task.priority}>{task.priority}</Badge>
+                  <select
+                    value={task.status}
+                    disabled={isProjectCompleted}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => handleStatusChange(e, task)}
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      padding: '4px 8px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      border: '1px solid var(--cw-border)',
+                      backgroundColor: isProjectCompleted ? 'var(--cw-bg-surface-secondary)' : 'var(--cw-bg-surface)',
+                      color: isProjectCompleted ? 'var(--cw-text-tertiary)' : 'var(--cw-text-primary)',
+                      cursor: isProjectCompleted ? 'not-allowed' : 'pointer',
+                      opacity: isProjectCompleted ? 0.7 : 1,
+                    }}
+                    title={isProjectCompleted ? 'Project completed (locked) - status cannot be changed unless project is reopened' : 'Change status'}
+                  >
+                    <option value="todo">To Do</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="in_review">In Review</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                  {task.dueDate && (
+                    <span style={{
+                      fontSize: '12px',
+                      fontWeight: isOverdue ? '700' : '500',
+                      color: isOverdue ? 'var(--cw-danger)' : 'var(--cw-text-secondary)',
+                      backgroundColor: isOverdue ? 'var(--cw-danger-bg)' : 'transparent',
+                      padding: isOverdue ? '2px 6px' : '0',
+                      borderRadius: 'var(--cw-radius-sm)',
+                      border: isOverdue ? '1px solid rgba(220, 38, 38, 0.25)' : 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}>
+                      {isOverdue ? <AlertTriangle size={13} color="var(--cw-danger)" /> : <Calendar size={13} />}
+                      {format(new Date(task.dueDate), 'MMM d')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* Compact Board View */
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+          {tasks.map((task) => {
+            const isOverdue = isTaskOverdue(task);
+            const isProjectCompleted = task.project?.status === 'completed';
+
+            return (
+              <div
+                key={task._id}
+                onClick={() => dispatch(openTaskDrawer(task._id))}
+                style={{
+                  padding: '16px',
+                  borderRadius: 'var(--cw-radius-lg)',
+                  backgroundColor: 'var(--cw-card-bg)',
+                  border: isProjectCompleted
+                    ? '1px solid rgba(34, 197, 94, 0.3)'
+                    : '1px solid var(--cw-card-border)',
+                  borderLeft: isOverdue ? '4px solid var(--cw-danger)' : undefined,
+                  boxShadow: 'var(--cw-shadow-sm)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Badge variant={task.priority}>{task.priority}</Badge>
+                    {isOverdue && (
+                      <Badge variant="overdue" withDot>
+                        <AlertTriangle size={10} style={{ marginRight: '2px' }} /> Overdue
+                      </Badge>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '11px', color: isProjectCompleted ? 'var(--cw-success)' : 'var(--cw-text-tertiary)', fontWeight: isProjectCompleted ? '700' : 'normal' }}>
+                    {task.project?.name}{isProjectCompleted ? ' (Locked)' : ''}
+                  </span>
+                </div>
                 <div>
                   <div style={{
                     fontSize: '14px',
                     fontWeight: '600',
                     color: 'var(--cw-text-primary)',
                     textDecoration: task.status === 'completed' ? 'line-through' : 'none',
-                    opacity: task.status === 'completed' ? 0.7 : 1,
                   }}>
                     {task.title}
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '2px' }}>
-                    {task.project?.name || 'Project Task'}
-                  </div>
+                  {(task.assignee?.isDeleted || task.assignee?.isActive === false) && (
+                    <div style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)', marginTop: '4px', textDecoration: 'line-through' }}>
+                      ❌ Deleted Assignee
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--cw-border-subtle)' }}>
+                  <select
+                    value={task.status}
+                    disabled={isProjectCompleted}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => handleStatusChange(e, task)}
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      padding: '4px 8px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      border: '1px solid var(--cw-border)',
+                      backgroundColor: isProjectCompleted ? 'var(--cw-bg-surface-secondary)' : 'var(--cw-bg-surface)',
+                      color: isProjectCompleted ? 'var(--cw-text-tertiary)' : 'var(--cw-text-primary)',
+                      cursor: isProjectCompleted ? 'not-allowed' : 'pointer',
+                      opacity: isProjectCompleted ? 0.7 : 1,
+                    }}
+                    title={isProjectCompleted ? 'Project completed (locked) - status cannot be changed unless project is reopened' : 'Change status'}
+                  >
+                    <option value="todo">To Do</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="in_review">In Review</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                  {task.dueDate && (
+                    <span style={{
+                      fontSize: '12px',
+                      fontWeight: isOverdue ? '700' : '500',
+                      color: isOverdue ? 'var(--cw-danger)' : 'var(--cw-text-secondary)',
+                      backgroundColor: isOverdue ? 'var(--cw-danger-bg)' : 'transparent',
+                      padding: isOverdue ? '2px 5px' : '0',
+                      borderRadius: 'var(--cw-radius-sm)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                    }}>
+                      {isOverdue ? <AlertTriangle size={12} color="var(--cw-danger)" /> : null}
+                      {format(new Date(task.dueDate), 'MMM d')}
+                    </span>
+                  )}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Badge variant={task.priority}>{task.priority}</Badge>
-                <Badge variant={task.status}>{task.status.replace('_', ' ')}</Badge>
-                {task.dueDate && (
-                  <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Calendar size={13} /> {format(new Date(task.dueDate), 'MMM d')}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        /* Compact Board View */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-          {tasks.map((task) => (
-            <div
-              key={task._id}
-              onClick={() => dispatch(openTaskDrawer(task._id))}
-              style={{
-                padding: '16px',
-                borderRadius: 'var(--cw-radius-lg)',
-                backgroundColor: 'var(--cw-card-bg)',
-                border: '1px solid var(--cw-card-border)',
-                boxShadow: 'var(--cw-shadow-sm)',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Badge variant={task.priority}>{task.priority}</Badge>
-                <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>{task.project?.name}</span>
-              </div>
-              <div style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: 'var(--cw-text-primary)',
-                textDecoration: task.status === 'completed' ? 'line-through' : 'none',
-              }}>
-                {task.title}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--cw-border-subtle)' }}>
-                <Badge variant={task.status}>{task.status}</Badge>
-                {task.dueDate && (
-                  <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
-                    {format(new Date(task.dueDate), 'MMM d')}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

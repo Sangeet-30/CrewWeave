@@ -12,11 +12,15 @@ import {
   Users,
   Check,
   X,
-  Briefcase,
   ArrowRight,
+  ArrowRightLeft,
   Mail,
+  AtSign,
+  Shield,
+  FolderKanban,
+  Info,
 } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import {
   useGetNotificationsQuery,
   useMarkNotificationAsReadMutation,
@@ -33,6 +37,51 @@ import Button from '../../../components/ui/Button/Button';
 import Badge from '../../../components/ui/Badge/Badge';
 import Skeleton from '../../../components/ui/Skeleton/Skeleton';
 import EmptyState from '../../../components/ui/EmptyState/EmptyState';
+import styles from './NotificationsPage.module.css';
+
+const getNotifVisuals = (type, isRead) => {
+  switch (type) {
+    case 'task_assigned':
+      return { icon: CheckCircle2, colorClass: styles.iconBadge_purple, label: 'Task Assigned' };
+    case 'task_reassigned':
+      return { icon: ArrowRightLeft, colorClass: styles.iconBadge_purple, label: 'Task Reassigned' };
+    case 'task_status_changed':
+      return { icon: ArrowRight, colorClass: styles.iconBadge_purple, label: 'Status Changed' };
+    case 'task_deadline_approaching':
+      return { icon: Clock, colorClass: styles.iconBadge_amber, label: 'Deadline Approaching' };
+    case 'task_overdue':
+      return { icon: AlertTriangle, colorClass: styles.iconBadge_red, label: 'Task Overdue' };
+    case 'comment_added':
+      return { icon: MessageSquare, colorClass: styles.iconBadge_blue, label: 'New Comment' };
+    case 'comment_mention':
+      return { icon: AtSign, colorClass: styles.iconBadge_blue, label: 'Mentioned You' };
+    case 'workspace_invitation':
+      return { icon: Mail, colorClass: styles.iconBadge_purple, label: 'Workspace Invite' };
+    case 'member_joined':
+      return { icon: Users, colorClass: styles.iconBadge_green, label: 'Member Joined' };
+    case 'member_role_changed':
+      return { icon: Shield, colorClass: styles.iconBadge_purple, label: 'Role Updated' };
+    case 'project_created':
+      return { icon: FolderKanban, colorClass: styles.iconBadge_purple, label: 'Project Created' };
+    default:
+      return { icon: Bell, colorClass: isRead ? styles.iconBadge_gray : styles.iconBadge_purple, label: 'Notification' };
+  }
+};
+
+const formatTimestamp = (dateString) => {
+  if (!dateString) return '';
+  try {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffHours = (now - date) / (1000 * 60 * 60);
+    if (diffHours < 24) {
+      return formatDistanceToNow(date, { addSuffix: true });
+    }
+    return format(date, 'MMM d, h:mm a');
+  } catch (e) {
+    return dateString;
+  }
+};
 
 export const NotificationsPage = () => {
   const dispatch = useDispatch();
@@ -69,12 +118,32 @@ export const NotificationsPage = () => {
       await markRead(notif._id);
     }
 
+    // Switch workspace if notification is from another workspace
+    const notifWsId = notif.workspace?._id || notif.workspace;
+    if (notifWsId && notifWsId !== currentWorkspaceId) {
+      dispatch(setCurrentWorkspace(notifWsId));
+    }
+
     if (notif.relatedEntity?.taskId) {
       const taskId = notif.relatedEntity.taskId._id || notif.relatedEntity.taskId;
-      dispatch(openTaskDrawer(taskId));
+      if (taskId) {
+        dispatch(openTaskDrawer(taskId));
+      }
     } else if (notif.relatedEntity?.projectId) {
       const projId = notif.relatedEntity.projectId._id || notif.relatedEntity.projectId;
-      navigate(`/app/projects/${projId}`);
+      if (projId) {
+        navigate(`/app/projects/${projId}`);
+      }
+    }
+  };
+
+  const handleMarkSingleRead = async (e, notifId) => {
+    e.stopPropagation();
+    try {
+      await markRead(notifId).unwrap();
+      dispatch(addToast({ type: 'success', message: 'Notification marked as read' }));
+    } catch (e) {
+      dispatch(addToast({ type: 'error', message: 'Failed to update notification' }));
     }
   };
 
@@ -128,17 +197,22 @@ export const NotificationsPage = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '860px', margin: '0 auto' }}>
+    <div className={styles.notificationsContainer}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '26px', fontWeight: '800', letterSpacing: '-0.5px' }}>Notifications</h1>
-          <p style={{ fontSize: '14px', color: 'var(--cw-text-secondary)' }}>
-            Real-time updates regarding your task assignments, comments, and project milestones.
+      <div className={styles.header}>
+        <div className={styles.headerLeft}>
+          <div className={styles.titleRow}>
+            <h1 className={styles.title}>Notifications</h1>
+            {unreadCount > 0 && (
+              <Badge variant="purple">{unreadCount} unread</Badge>
+            )}
+          </div>
+          <p className={styles.subtitle}>
+            Real-time updates regarding task assignments, comments, deadlines, and project milestones.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div className={styles.headerRight}>
           {(unreadCount > 0 || totalUnread > 0) && (
             <Button
               variant="outline"
@@ -155,24 +229,14 @@ export const NotificationsPage = () => {
 
       {/* Cross-workspace notice banner if unread exists elsewhere */}
       {workspaceFilter === 'current' && totalUnread > unreadCount && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: 'var(--cw-radius-md)',
-            backgroundColor: 'rgba(104, 71, 232, 0.08)',
-            border: '1px solid rgba(104, 71, 232, 0.25)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '13px',
-            flexWrap: 'wrap',
-            gap: '8px',
-          }}
-        >
-          <span style={{ color: 'var(--cw-text-primary)' }}>
-            You have <strong>{totalUnread - unreadCount}</strong> unread notification(s) in other workspaces.
-          </span>
-          <div style={{ display: 'flex', gap: '8px' }}>
+        <div className={styles.crossWsBanner}>
+          <div className={styles.bannerText}>
+            <Info size={16} color="var(--cw-primary-purple)" />
+            <span>
+              You have <strong>{totalUnread - unreadCount}</strong> unread notification(s) in other workspaces.
+            </span>
+          </div>
+          <div className={styles.bannerActions}>
             <Button
               variant="secondary"
               size="sm"
@@ -191,79 +255,39 @@ export const NotificationsPage = () => {
         </div>
       )}
 
-      {/* Filter Tabs */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+      {/* Filter Tabs & Scope Segmented Control */}
+      <div className={styles.filterBar}>
         {/* Read / Unread Tabs */}
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div className={styles.pillGroup}>
           <button
             type="button"
             onClick={() => setUnreadOnly(false)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--cw-radius-full)',
-              fontSize: '13px',
-              fontWeight: '600',
-              border: '1px solid',
-              cursor: 'pointer',
-              borderColor: !unreadOnly ? 'var(--cw-border-focus)' : 'var(--cw-border)',
-              backgroundColor: !unreadOnly ? 'var(--cw-bg-active-nav)' : 'var(--cw-bg-surface)',
-              color: !unreadOnly ? 'var(--cw-text-brand)' : 'var(--cw-text-secondary)',
-            }}
+            className={`${styles.filterPill} ${!unreadOnly ? styles.filterPillActive : ''}`}
           >
             All
           </button>
           <button
             type="button"
             onClick={() => setUnreadOnly(true)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 'var(--cw-radius-full)',
-              fontSize: '13px',
-              fontWeight: '600',
-              border: '1px solid',
-              cursor: 'pointer',
-              borderColor: unreadOnly ? 'var(--cw-border-focus)' : 'var(--cw-border)',
-              backgroundColor: unreadOnly ? 'var(--cw-bg-active-nav)' : 'var(--cw-bg-surface)',
-              color: unreadOnly ? 'var(--cw-text-brand)' : 'var(--cw-text-secondary)',
-            }}
+            className={`${styles.filterPill} ${unreadOnly ? styles.filterPillActive : ''}`}
           >
             Unread ({unreadCount})
           </button>
         </div>
 
         {/* Workspace Scope Selector */}
-        <div style={{ display: 'flex', gap: '6px', backgroundColor: 'var(--cw-bg-surface-secondary)', padding: '3px', borderRadius: 'var(--cw-radius-md)', border: '1px solid var(--cw-border)' }}>
+        <div className={styles.scopeSegmented}>
           <button
             type="button"
             onClick={() => setWorkspaceFilter('current')}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 'var(--cw-radius-sm)',
-              fontSize: '12px',
-              fontWeight: workspaceFilter === 'current' ? '700' : '500',
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: workspaceFilter === 'current' ? 'var(--cw-card-bg)' : 'transparent',
-              color: workspaceFilter === 'current' ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)',
-              boxShadow: workspaceFilter === 'current' ? 'var(--cw-shadow-xs)' : 'none',
-            }}
+            className={`${styles.scopeButton} ${workspaceFilter === 'current' ? styles.scopeButtonActive : ''}`}
           >
             This Workspace
           </button>
           <button
             type="button"
             onClick={() => setWorkspaceFilter('all')}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 'var(--cw-radius-sm)',
-              fontSize: '12px',
-              fontWeight: workspaceFilter === 'all' ? '700' : '500',
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: workspaceFilter === 'all' ? 'var(--cw-card-bg)' : 'transparent',
-              color: workspaceFilter === 'all' ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)',
-              boxShadow: workspaceFilter === 'all' ? 'var(--cw-shadow-xs)' : 'none',
-            }}
+            className={`${styles.scopeButton} ${workspaceFilter === 'all' ? styles.scopeButtonActive : ''}`}
           >
             All Workspaces ({totalUnread})
           </button>
@@ -273,9 +297,9 @@ export const NotificationsPage = () => {
       {/* Notifications List */}
       {isLoading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <Skeleton height="70px" />
-          <Skeleton height="70px" />
-          <Skeleton height="70px" />
+          <Skeleton height="76px" />
+          <Skeleton height="76px" />
+          <Skeleton height="76px" />
         </div>
       ) : notifications.length === 0 ? (
         <EmptyState
@@ -284,7 +308,7 @@ export const NotificationsPage = () => {
           description="When tasks are assigned to you or teammates mention you, alerts will appear here in real time."
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className={styles.notifList}>
           {notifications.map((notif) => {
             const isInvite = notif.type === 'workspace_invitation';
             const notifInvId = notif.relatedEntity?.invitationId?._id || notif.relatedEntity?.invitationId;
@@ -293,92 +317,65 @@ export const NotificationsPage = () => {
             );
             const wsTarget = pendingInvite?.workspace || notif.workspace;
             const wsId = wsTarget?._id || wsTarget;
-            const isAlreadyMember = myWorkspaces.some((w) => w._id === wsId);
+            const wsObj = typeof wsTarget === 'object' ? wsTarget : myWorkspaces.find((w) => String(w._id) === String(wsId));
+            const wsName = wsObj?.name || (typeof wsTarget === 'string' ? 'Workspace' : '');
+            const isAlreadyMember = myWorkspaces.some((w) => String(w._id) === String(wsId));
             const invRole = pendingInvite?.role || notif.relatedEntity?.invitationId?.role || 'Member';
+
+            const visuals = getNotifVisuals(notif.type, notif.isRead);
+            const IconComponent = visuals.icon;
 
             return (
               <div
                 key={notif._id}
                 onClick={() => handleNotificationClick(notif)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  padding: '16px 20px',
-                  borderRadius: 'var(--cw-radius-lg)',
-                  backgroundColor: notif.isRead ? 'var(--cw-card-bg)' : 'var(--cw-bg-surface-secondary)',
-                  border: `1px solid ${notif.isRead ? 'var(--cw-card-border)' : 'var(--cw-border-strong)'}`,
-                  boxShadow: notif.isRead ? 'none' : 'var(--cw-shadow-sm)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  gap: '12px',
-                }}
+                className={`${styles.notifCard} ${!notif.isRead ? styles.notifCardUnread : ''}`}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: 1, minWidth: 0 }}>
-                  <div style={{ marginTop: '2px', color: isInvite ? 'var(--cw-primary-purple)' : notif.isRead ? 'var(--cw-text-tertiary)' : 'var(--cw-primary-purple)' }}>
-                    {isInvite ? <Mail size={18} /> : <Bell size={18} />}
+                <div className={styles.notifBody}>
+                  {/* Contextual Icon Badge */}
+                  <div className={`${styles.iconBadge} ${visuals.colorClass}`}>
+                    <IconComponent size={18} />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '14px', fontWeight: notif.isRead ? '600' : '700' }}>
-                        {notif.title}
-                      </span>
-                      {!notif.isRead && (
-                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)', flexShrink: 0 }} />
-                      )}
+
+                  <div className={styles.contentArea}>
+                    <div className={styles.cardTopRow}>
+                      <div className={styles.titleArea}>
+                        <span className={styles.notifTitle}>
+                          {notif.title}
+                        </span>
+                        {!notif.isRead && <span className={styles.unreadDot} />}
+                        {wsName && (
+                          <Badge variant="gray">{wsName}</Badge>
+                        )}
+                      </div>
                     </div>
-                    <p style={{ fontSize: '13px', color: 'var(--cw-text-secondary)', marginTop: '2px', lineHeight: 1.4 }}>
+
+                    <p className={styles.notifMessage}>
                       {notif.message}
                     </p>
 
                     {/* Workspace Invitation Action Card */}
                     {isInvite && (
-                      <div
-                        style={{
-                          marginTop: '10px',
-                          padding: '12px 14px',
-                          borderRadius: 'var(--cw-radius-md)',
-                          backgroundColor: 'var(--cw-bg-surface)',
-                          border: '1px solid var(--cw-border)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div
-                              style={{
-                                width: '34px',
-                                height: '34px',
-                                borderRadius: 'var(--cw-radius-md)',
-                                backgroundColor: 'var(--cw-primary-purple)',
-                                color: '#FFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '14px',
-                                fontWeight: '800',
-                                overflow: 'hidden',
-                                flexShrink: 0,
-                              }}
-                            >
-                              {wsTarget?.logo ? (
-                                <img src={wsTarget.logo} alt={wsTarget?.name || 'Workspace'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <div className={styles.invitationBox}>
+                        <div className={styles.invitationInner}>
+                          <div className={styles.wsMeta}>
+                            <div className={styles.wsLogo}>
+                              {wsObj?.logo ? (
+                                <img src={wsObj.logo} alt={wsName || 'Workspace'} className={styles.wsLogoImg} />
                               ) : (
-                                wsTarget?.name?.charAt(0).toUpperCase() || 'W'
+                                wsName ? wsName.charAt(0).toUpperCase() : 'W'
                               )}
                             </div>
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--cw-text-primary)' }}>
-                                  {wsTarget?.name || 'Workspace'}
+                                <span className={styles.wsName}>
+                                  {wsName || 'Workspace'}
                                 </span>
                                 <Badge variant="purple">{invRole}</Badge>
                               </div>
-                              {wsTarget?.description && (
-                                <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)', display: 'block', marginTop: '2px' }}>
-                                  {wsTarget.description}
+                              {wsObj?.description && (
+                                <span className={styles.wsDesc}>
+                                  {wsObj.description}
                                 </span>
                               )}
                             </div>
@@ -391,7 +388,7 @@ export const NotificationsPage = () => {
                                 size="sm"
                                 icon={<Check size={14} />}
                                 loading={actionLoading === pendingInvite._id}
-                                onClick={(e) => handleAcceptInvite(e, pendingInvite._id, wsId, wsTarget?.name)}
+                                onClick={(e) => handleAcceptInvite(e, pendingInvite._id, wsId, wsName)}
                               >
                                 Join Workspace
                               </Button>
@@ -400,7 +397,7 @@ export const NotificationsPage = () => {
                                 size="sm"
                                 icon={<X size={14} />}
                                 loading={actionLoading === pendingInvite._id}
-                                onClick={(e) => handleRejectInvite(e, pendingInvite._id, wsTarget?.name)}
+                                onClick={(e) => handleRejectInvite(e, pendingInvite._id, wsName)}
                               >
                                 Decline
                               </Button>
@@ -429,20 +426,43 @@ export const NotificationsPage = () => {
                       </div>
                     )}
 
-                    <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)', marginTop: '6px', display: 'inline-block' }}>
-                      {format(new Date(notif.createdAt), 'MMM d, h:mm a')}
-                    </span>
+                    <div className={styles.cardBottomRow}>
+                      <span className={styles.timestamp} title={notif.createdAt ? format(new Date(notif.createdAt), 'PPpp') : ''}>
+                        <Clock size={12} />
+                        {formatTimestamp(notif.createdAt)}
+                      </span>
+                      {notif.relatedEntity?.taskId && (
+                        <span className={styles.actionHint}>• Click to open task</span>
+                      )}
+                      {notif.relatedEntity?.projectId && !notif.relatedEntity?.taskId && (
+                        <span className={styles.actionHint}>• Click to view project</span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => handleDelete(e, notif._id)}
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--cw-text-tertiary)', padding: '4px' }}
-                  title="Delete notification"
-                >
-                  <Trash2 size={16} />
-                </button>
+                <div className={styles.actionsArea}>
+                  {!notif.isRead && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleMarkSingleRead(e, notif._id)}
+                      className={`${styles.actionBtn} ${styles.actionBtnMarkRead}`}
+                      title="Mark as read"
+                      aria-label="Mark as read"
+                    >
+                      <Check size={16} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => handleDelete(e, notif._id)}
+                    className={`${styles.actionBtn} ${styles.actionBtnDelete}`}
+                    title="Delete notification"
+                    aria-label="Delete notification"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             );
           })}

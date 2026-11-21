@@ -48,7 +48,19 @@ export const initSocketClient = (token, dispatch) => {
   });
 
   socket.on('project:updated', () => {
-    dispatch(api.util.invalidateTags(['Project', 'Activity']));
+    dispatch(api.util.invalidateTags(['Project', 'Task', 'Activity', 'Analytics']));
+  });
+
+  socket.on('project:completed', () => {
+    dispatch(api.util.invalidateTags(['Project', 'Task', 'Activity', 'Analytics']));
+  });
+
+  socket.on('project:reopened', () => {
+    dispatch(api.util.invalidateTags(['Project', 'Task', 'Activity', 'Analytics']));
+  });
+
+  socket.on('tasks:bulk_completed', () => {
+    dispatch(api.util.invalidateTags(['Task', 'Project', 'Activity', 'Analytics']));
   });
 
   // Personal user notifications

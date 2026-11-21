@@ -1,5 +1,7 @@
 import TaskDependency from '../models/TaskDependency.js';
 import Task from '../models/Task.js';
+import Project from '../models/Project.js';
+import { ROLE_RANKS } from '../models/WorkspaceMember.js';
 import { logActivity } from '../services/activityService.js';
 import { broadcastWorkspaceEvent } from '../sockets/socketHandler.js';
 
@@ -66,6 +68,25 @@ export const createDependency = async (req, res, next) => {
       });
     }
 
+    const project = await Project.findById(task.project);
+    if (project && project.status === 'completed') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Cannot add dependencies for tasks in a completed project. Reopen the project first.',
+      });
+    }
+
+    const isCreator = task.reporter && task.reporter.toString() === req.user._id.toString();
+    const isAssignee = task.assignee && task.assignee.toString() === req.user._id.toString();
+    const userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+
+    if (!isCreator && !isAssignee && userRank < 3) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only the task creator, assignee, or team leadership can add dependencies.',
+      });
+    }
+
     // Check if dependency already exists
     const existing = await TaskDependency.findOne({
       task: taskId,
@@ -128,6 +149,25 @@ export const deleteDependency = async (req, res, next) => {
     const dependency = await TaskDependency.findById(dependencyId);
     if (!dependency) {
       return res.status(404).json({ success: false, message: 'Dependency not found.' });
+    }
+
+    const task = await Task.findById(dependency.task);
+    const project = task ? await Project.findById(task.project) : null;
+    if (project && project.status === 'completed') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Cannot remove dependencies from a completed project. Reopen the project first.',
+      });
+    }
+    const isCreator = task?.reporter && task.reporter.toString() === req.user._id.toString();
+    const isAssignee = task?.assignee && task.assignee.toString() === req.user._id.toString();
+    const userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+
+    if (!isCreator && !isAssignee && userRank < 3) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only the task creator, assignee, or team leadership can remove dependencies.',
+      });
     }
 
     await TaskDependency.deleteOne({ _id: dependencyId });

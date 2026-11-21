@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   format,
@@ -21,6 +22,7 @@ import {
 import clsx from 'clsx';
 import { useGetMyTasksQuery } from '../../../services/api';
 import { openModal, openTaskDrawer } from '../../../features/ui/uiSlice';
+import { isTaskOverdue } from '../../../utils';
 import Button from '../../../components/ui/Button/Button';
 import styles from './CalendarPage.module.css';
 
@@ -211,26 +213,34 @@ export const CalendarPage = () => {
 
                 {/* Day Tasks Container with Auto Alignment and Truncation */}
                 <div className={styles.tasksList}>
-                  {dayTasks.map((task) => (
-                    <div
-                      key={task._id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        dispatch(openTaskDrawer(task._id));
-                      }}
-                      className={clsx(
-                        styles.taskChip,
-                        getPriorityClass(task.priority, task.status)
-                      )}
-                      title={`${task.title} (${task.status || 'todo'} - ${task.priority || 'medium'})`}
-                    >
-                      <span
-                        className={styles.taskDot}
-                        style={{ backgroundColor: getStatusDotColor(task.status) }}
-                      />
-                      <span className={styles.taskTitle}>{task.title}</span>
-                    </div>
-                  ))}
+                  {dayTasks.map((task) => {
+                    const isOverdue = isTaskOverdue(task);
+                    return (
+                      <div
+                        key={task._id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          dispatch(openTaskDrawer(task._id));
+                        }}
+                        className={clsx(
+                          styles.taskChip,
+                          getPriorityClass(task.priority, task.status),
+                          isOverdue && styles.taskChipOverdue
+                        )}
+                        title={`${task.title} (${task.status || 'todo'} - ${task.priority || 'medium'})${isOverdue ? ' - OVERDUE' : ''}`}
+                      >
+                        {isOverdue ? (
+                          <AlertTriangle size={10} style={{ color: 'var(--cw-danger)', flexShrink: 0 }} />
+                        ) : (
+                          <span
+                            className={styles.taskDot}
+                            style={{ backgroundColor: getStatusDotColor(task.status) }}
+                          />
+                        )}
+                        <span className={styles.taskTitle}>{task.title}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );

@@ -12,10 +12,12 @@ import {
   CheckCircle2,
   Send,
   Plus,
+  AlertTriangle,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { closeTaskDrawer, addToast } from '../../../features/ui/uiSlice';
 import useWorkspaceRole, { ROLE_RANKS } from '../../../hooks/useWorkspaceRole';
+import { isTaskOverdue, getTodayDateString } from '../../../utils';
 import {
   useGetTaskQuery,
   useUpdateTaskMutation,
@@ -36,6 +38,7 @@ import styles from './TaskDetailDrawer.module.css';
 export const TaskDetailDrawer = () => {
   const dispatch = useDispatch();
   const { canDeleteTask, canEditTask, canUpdateTaskStatus, canManageDependencies, canComment, rank } = useWorkspaceRole();
+  const currentUser = useSelector((state) => state.auth.user);
   const taskId = useSelector((state) => state.ui.selectedTaskId);
   const isOpen = useSelector((state) => state.ui.isTaskDrawerOpen);
   const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
@@ -43,13 +46,30 @@ export const TaskDetailDrawer = () => {
   const { data: taskData, isLoading } = useGetTaskQuery(taskId, { skip: !taskId || !isOpen });
   const task = taskData?.data;
 
+  const currentUserId = String(currentUser?._id || currentUser?.id || '');
+  const taskReporterId = String(task?.reporter?._id || task?.reporter?.id || task?.reporter || '');
+  const taskAssigneeId = String(task?.assignee?._id || task?.assignee?.id || task?.assignee || '');
+
+  const isCreator = Boolean(currentUserId) && Boolean(taskReporterId) && (currentUserId === taskReporterId);
+  const isCurrentAssignee = Boolean(currentUserId) && Boolean(taskAssigneeId) && (currentUserId === taskAssigneeId);
+  const isProjectCompleted = task?.project?.status === 'completed';
+  const canReassign = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
+  const canDeleteThisTask = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
+  const canChangeStatus = !isProjectCompleted && (isCurrentAssignee || isCreator || rank >= 2);
+  const canChangePriority = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
+  const canChangeDueDate = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
+  const canEditSpecs = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
+  const canEditLabels = !isProjectCompleted && (isCreator || isCurrentAssignee || rank >= 3);
+  const canEditDependencies = !isProjectCompleted && (isCreator || isCurrentAssignee || canManageDependencies || rank >= 3);
+
   const { data: membersData } = useGetMembersQuery(currentWorkspaceId, {
     skip: !currentWorkspaceId || !isOpen,
   });
 
+  const effectiveProjectId = task?.project?._id || task?.project;
   const { data: projectTasksData } = useGetTasksByProjectQuery(
-    { projectId: task?.project?._id },
-    { skip: !task?.project?._id || !isOpen }
+    { projectId: effectiveProjectId },
+    { skip: !effectiveProjectId || !isOpen }
   );
 
   const [updateTaskMutation] = useUpdateTaskMutation();
@@ -142,7 +162,7 @@ export const TaskDetailDrawer = () => {
       <aside className={styles.drawer} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.header}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--cw-text-brand)' }}>
               {task?.project?.name || 'Project Task'}
             </span>
@@ -151,9 +171,21 @@ export const TaskDetailDrawer = () => {
                 Completed {format(new Date(task.completedAt), 'MMM d')}
               </Badge>
             )}
+            {isTaskOverdue(task) && (
+              <Badge variant="overdue" withDot>
+                <AlertTriangle size={11} style={{ marginRight: '2px' }} />
+                Overdue
+              </Badge>
+            )}
+            {isProjectCompleted && (
+              <Badge variant="completed" withDot>
+                <CheckCircle2 size={11} style={{ marginRight: '2px' }} />
+                Project Completed (Locked)
+              </Badge>
+            )}
           </div>
           <div className={styles.headerActions}>
-            {canDeleteTask && (
+            {canDeleteThisTask && (
               <button
                 type="button"
                 className={styles.closeBtn}
@@ -174,6 +206,27 @@ export const TaskDetailDrawer = () => {
           </div>
         </div>
 
+        {isProjectCompleted && (
+          <div
+            style={{
+              margin: '12px 24px 0',
+              padding: '10px 14px',
+              borderRadius: 'var(--cw-radius-md)',
+              backgroundColor: 'rgba(34, 197, 94, 0.1)',
+              border: '1px solid rgba(34, 197, 94, 0.3)',
+              color: 'var(--cw-success)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '13px',
+              fontWeight: '600',
+            }}
+          >
+            <CheckCircle2 size={16} />
+            <span>This project is marked as Completed. All tasks are closed and locked.</span>
+          </div>
+        )}
+
         {/* Content Body */}
         {isLoading ? (
           <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -188,10 +241,10 @@ export const TaskDetailDrawer = () => {
               type="text"
               className={styles.titleInput}
               value={title}
-              readOnly={!canEditTask}
+              readOnly={!canEditSpecs}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => {
-                if (canEditTask && title.trim() && title !== task.title) {
+                if (canEditSpecs && title.trim() && title !== task.title) {
                   handleUpdate({ title });
                 }
               }}
@@ -206,7 +259,7 @@ export const TaskDetailDrawer = () => {
                 <select
                   className={styles.metaSelect}
                   value={task.status}
-                  disabled={!canUpdateTaskStatus}
+                  disabled={!canChangeStatus}
                   onChange={(e) => handleUpdate({ status: e.target.value })}
                 >
                   <option value="todo">To Do</option>
@@ -222,7 +275,8 @@ export const TaskDetailDrawer = () => {
                 <select
                   className={styles.metaSelect}
                   value={task.priority}
-                  disabled={!canEditTask}
+                  disabled={!canChangePriority}
+                  title={!canChangePriority ? 'Priority can only be changed by the task creator' : 'Change priority'}
                   onChange={(e) => handleUpdate({ priority: e.target.value })}
                 >
                   <option value="low">Low</option>
@@ -234,35 +288,75 @@ export const TaskDetailDrawer = () => {
 
               {/* Assignee */}
               <div className={styles.metaItem}>
-                <span className={styles.metaLabel}><User size={13} /> Assignee</span>
+                <span className={styles.metaLabel}>
+                  <User size={13} /> Assignee
+                  {(task.assignee?.isDeleted || task.assignee?.isActive === false) && (
+                    <span style={{ fontSize: '11px', color: 'var(--cw-danger)', fontWeight: '700', marginLeft: '6px', textDecoration: 'line-through' }}>
+                      (Deleted Account)
+                    </span>
+                  )}
+                </span>
                 <select
                   className={styles.metaSelect}
-                  value={task.assignee?._id || ''}
-                  disabled={!canEditTask}
+                  value={task.assignee?._id || task.assignee || ''}
+                  disabled={!canReassign}
+                  title={!canReassign ? 'Only the task creator can reassign this task' : 'Reassign task'}
                   onChange={(e) => {
-                    const newAssigneeId = e.target.value || null;
-                    if (newAssigneeId) {
-                      const targetMember = (membersData?.data || []).find((m) => m.user?._id === newAssigneeId);
-                      const targetRank = targetMember?.role ? (ROLE_RANKS[targetMember.role] || 2) : 2;
-                      if (targetRank > rank) {
-                        dispatch(addToast({ type: 'error', message: `Cannot assign task to someone with a higher post (${targetMember.role})` }));
-                        return;
-                      }
+                    const newAssigneeId = e.target.value;
+                    if (!newAssigneeId) return;
+
+                    const targetMember = (membersData?.data || []).find((m) => m.user?._id === newAssigneeId);
+                    if (!targetMember) return;
+
+                    if (targetMember.user?.isDeleted || targetMember.user?.isActive === false) {
+                      dispatch(addToast({
+                        type: 'error',
+                        message: 'Cannot assign tasks to a deactivated or deleted user account.'
+                      }));
+                      return;
                     }
+
+                    const targetRank = targetMember.role ? (ROLE_RANKS[targetMember.role] || 2) : 2;
+                    const isSelf = String(newAssigneeId) === currentUserId;
+
+                    // Creator assigning: cannot assign to someone with the same or higher post (unless self)
+                    if (!isSelf && targetRank >= rank) {
+                      dispatch(addToast({
+                        type: 'error',
+                        message: `Cannot assign task to someone with the same or higher post (${targetMember.role}). Tasks can only be assigned to members with a lower post.`
+                      }));
+                      return;
+                    }
+
                     handleUpdate({ assignee: newAssigneeId });
                   }}
                 >
-                  <option value="">Unassigned</option>
                   {(membersData?.data || []).map((m) => {
+                    const isUserDeleted = m.user?.isDeleted || m.user?.isActive === false;
                     const memberRank = ROLE_RANKS[m.role] || 2;
-                    const isHigherPost = memberRank > rank;
+                    const isSelf = String(m.user?._id || '') === currentUserId;
+                    const isAllowed = isSelf || memberRank < rank;
+
+                    if (isUserDeleted) {
+                      return (
+                        <option
+                          key={m.user?._id || m._id}
+                          value={m.user?._id}
+                          disabled
+                          style={{ color: 'var(--cw-text-tertiary)', textDecoration: 'line-through' }}
+                        >
+                          ❌ {m.user?.name || 'Deleted User'} (Deleted Account)
+                        </option>
+                      );
+                    }
+
                     return (
                       <option
-                        key={m.user?._id}
+                        key={m.user?._id || m._id}
                         value={m.user?._id}
-                        disabled={isHigherPost}
+                        disabled={!isAllowed}
                       >
-                        {m.user?.name} ({m.role}){isHigherPost ? ' — Higher post' : ''}
+                        {m.user?.name || 'Teammate'} ({m.role || 'Member'}){!isAllowed ? ' — Same or Higher Post' : ''}
                       </option>
                     );
                   })}
@@ -276,9 +370,38 @@ export const TaskDetailDrawer = () => {
                   type="date"
                   className={styles.metaSelect}
                   value={task.dueDate ? task.dueDate.substring(0, 10) : ''}
-                  disabled={!canEditTask}
-                  onChange={(e) => handleUpdate({ dueDate: e.target.value || null })}
+                  min={getTodayDateString()}
+                  disabled={!canChangeDueDate}
+                  title={
+                    isProjectCompleted
+                      ? 'Project is completed - task cannot be edited'
+                      : !canChangeDueDate
+                      ? 'Due date can only be changed by the task creator'
+                      : 'Change due date'
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val && val < getTodayDateString()) {
+                      dispatch(addToast({ type: 'error', message: 'Due date cannot be in the past.' }));
+                      return;
+                    }
+                    handleUpdate({ dueDate: val || null });
+                  }}
                 />
+                {isTaskOverdue(task) && (
+                  <span style={{
+                    fontSize: '11px',
+                    color: 'var(--cw-danger)',
+                    fontWeight: '700',
+                    marginTop: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}>
+                    <AlertTriangle size={12} />
+                    This task is past due date ({format(new Date(task.dueDate), 'MMM d, yyyy')})!
+                  </span>
+                )}
               </div>
             </div>
 
@@ -304,7 +427,7 @@ export const TaskDetailDrawer = () => {
                     }}
                   >
                     {label}
-                    {canEditTask && (
+                    {canEditLabels && (
                       <X
                         size={12}
                         style={{ cursor: 'pointer' }}
@@ -313,7 +436,7 @@ export const TaskDetailDrawer = () => {
                     )}
                   </span>
                 ))}
-                {canEditTask && (
+                {canEditLabels && (
                   <div style={{ display: 'inline-flex', gap: '4px' }}>
                     <input
                       type="text"
@@ -346,14 +469,14 @@ export const TaskDetailDrawer = () => {
               <textarea
                 className={styles.descTextarea}
                 value={description}
-                readOnly={!canEditTask}
+                readOnly={!canEditSpecs}
                 onChange={(e) => setDescription(e.target.value)}
                 onBlur={() => {
-                  if (canEditTask && description !== task.description) {
+                  if (canEditSpecs && description !== task.description) {
                     handleUpdate({ description });
                   }
                 }}
-                placeholder={canEditTask ? "Add a detailed description for this task..." : "No description provided."}
+                placeholder={canEditSpecs ? "Add a detailed description for this task..." : "No description provided."}
               />
             </div>
 
@@ -386,7 +509,7 @@ export const TaskDetailDrawer = () => {
                           {dep.task?._id === taskId ? dep.dependsOnTask?.title : dep.task?.title}
                         </span>
                       </div>
-                      {canManageDependencies && (
+                      {canEditDependencies && (
                         <button
                           type="button"
                           onClick={() => deleteDependencyMutation(dep._id)}
@@ -404,7 +527,7 @@ export const TaskDetailDrawer = () => {
               )}
 
               {/* Add dependency row */}
-              {canManageDependencies && (
+              {canEditDependencies && (
                 <form onSubmit={handleAddDependency} style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
                   <select
                     value={depType}
@@ -455,22 +578,69 @@ export const TaskDetailDrawer = () => {
               </div>
 
               <div className={styles.commentsList}>
-                {(task.comments || []).map((c) => (
-                  <div key={c._id} className={styles.commentCard}>
-                    <div className={styles.commentHeader}>
-                      <div className={styles.commentAuthor}>
-                        <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: '700' }}>
-                          {c.author?.name?.charAt(0).toUpperCase()}
+                {(task.comments || []).map((c) => {
+                  if (c.isSystem) {
+                    return (
+                      <div
+                        key={c._id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '8px 12px',
+                          borderRadius: 'var(--cw-radius-md)',
+                          backgroundColor: 'var(--cw-bg-surface-secondary)',
+                          border: '1px solid var(--cw-border-subtle)',
+                          fontSize: '12px',
+                          color: 'var(--cw-text-secondary)',
+                          margin: '4px 0',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '20px',
+                            height: '20px',
+                            borderRadius: '50%',
+                            backgroundColor: 'var(--cw-primary-purple)',
+                            color: '#FFF',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '10px',
+                            fontWeight: '700',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {c.author?.name?.charAt(0).toUpperCase() || 'U'}
                         </div>
-                        <span>{c.author?.name}</span>
+                        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>
+                          <strong style={{ color: 'var(--cw-text-primary)' }}>{c.author?.name || 'System'}</strong>{' '}
+                          <span>{c.content}</span>
+                        </div>
+                        <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)', flexShrink: 0 }}>
+                          {c.createdAt ? format(new Date(c.createdAt), 'MMM d, h:mm a') : ''}
+                        </span>
                       </div>
-                      <span className={styles.commentTime}>
-                        {format(new Date(c.createdAt), 'MMM d, h:mm a')}
-                      </span>
+                    );
+                  }
+
+                  return (
+                    <div key={c._id} className={styles.commentCard}>
+                      <div className={styles.commentHeader}>
+                        <div className={styles.commentAuthor}>
+                          <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: '700' }}>
+                            {c.author?.name?.charAt(0).toUpperCase() || 'U'}
+                          </div>
+                          <span>{c.author?.name || 'Teammate'}</span>
+                        </div>
+                        <span className={styles.commentTime}>
+                          {c.createdAt ? format(new Date(c.createdAt), 'MMM d, h:mm a') : ''}
+                        </span>
+                      </div>
+                      <div className={styles.commentText}>{c.content}</div>
                     </div>
-                    <div className={styles.commentText}>{c.content}</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {canComment ? (

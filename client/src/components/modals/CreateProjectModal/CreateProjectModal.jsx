@@ -5,6 +5,7 @@ import { closeModal, addToast } from '../../../features/ui/uiSlice';
 import { useCreateProjectMutation } from '../../../services/api';
 import useWorkspaceRole from '../../../hooks/useWorkspaceRole';
 import { processImageFile } from '../../../utils/imageUtils';
+import { getTodayDateString } from '../../../utils';
 import Modal from '../../ui/Modal/Modal';
 import Input from '../../ui/Input/Input';
 import Button from '../../ui/Button/Button';
@@ -21,6 +22,7 @@ export const CreateProjectModal = () => {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [status, setStatus] = useState('in_progress');
   const [priority, setPriority] = useState('medium');
   const [coverImage, setCoverImage] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -55,12 +57,17 @@ export const CreateProjectModal = () => {
       setError('Project name is required');
       return;
     }
+    if (dueDate && dueDate < getTodayDateString()) {
+      setError('Target due date cannot be in the past. Please select today or a future date.');
+      return;
+    }
 
     try {
       await createProjectMutation({
         workspaceId: currentWorkspaceId,
         name: name.trim(),
         description: description.trim(),
+        status,
         priority,
         coverImage: coverImage.trim() || undefined,
         dueDate: dueDate || undefined,
@@ -132,6 +139,30 @@ export const CreateProjectModal = () => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
+              Initial Status
+            </label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              style={{
+                width: '100%',
+                height: '40px',
+                padding: '0 12px',
+                borderRadius: 'var(--cw-radius-md)',
+                border: '1px solid var(--cw-border)',
+                backgroundColor: 'var(--cw-input-bg)',
+                color: 'var(--cw-text-primary)',
+                fontSize: '14px',
+                outline: 'none',
+              }}
+            >
+              <option value="in_progress">In Progress (Active)</option>
+              <option value="planning">Planning (Scoping & Roadmap)</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
               Priority
             </label>
             <select
@@ -155,10 +186,13 @@ export const CreateProjectModal = () => {
               <option value="urgent">Urgent</option>
             </select>
           </div>
+        </div>
 
+        <div>
           <Input
             label="Target Due Date"
             type="date"
+            min={getTodayDateString()}
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
           />
@@ -262,7 +296,7 @@ export const CreateProjectModal = () => {
                     Choose Cover Photo
                   </Button>
                   <div style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '4px' }}>
-                    JPG, PNG, WebP or GIF, up to 5MB.
+                    JPG, PNG, WebP or GIF. Leave empty to use the default geometric cover design.
                   </div>
                 </div>
               </div>

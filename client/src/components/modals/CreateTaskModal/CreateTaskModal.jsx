@@ -7,6 +7,7 @@ import {
   useGetMembersQuery,
 } from '../../../services/api';
 import useWorkspaceRole, { ROLE_RANKS } from '../../../hooks/useWorkspaceRole';
+import { getTodayDateString } from '../../../utils';
 import Modal from '../../ui/Modal/Modal';
 import Input from '../../ui/Input/Input';
 import Button from '../../ui/Button/Button';
@@ -16,6 +17,7 @@ export const CreateTaskModal = () => {
   const activeModal = useSelector((state) => state.ui.activeModal);
   const modalData = useSelector((state) => state.ui.modalData);
   const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
+  const user = useSelector((state) => state.auth.user);
   const { canCreateTask, rank } = useWorkspaceRole();
 
   const isOpen = activeModal === 'createTask' && canCreateTask;
@@ -35,7 +37,6 @@ export const CreateTaskModal = () => {
   const [projectId, setProjectId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState('todo');
   const [priority, setPriority] = useState('medium');
   const [assignee, setAssignee] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -48,16 +49,13 @@ export const CreateTaskModal = () => {
       } else if (projectsData?.data?.length > 0) {
         setProjectId(projectsData.data[0]._id);
       }
-      if (modalData?.status) {
-        setStatus(modalData.status);
-      }
       setTitle('');
       setDescription('');
-      setAssignee('');
+      setAssignee(user?._id || '');
       setDueDate('');
       setError('');
     }
-  }, [isOpen, modalData, projectsData]);
+  }, [isOpen, modalData, projectsData, user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -69,15 +67,30 @@ export const CreateTaskModal = () => {
       setError('Task title is required');
       return;
     }
+    if (!dueDate) {
+      setError('Due date is required for new tasks');
+      return;
+    }
+    if (dueDate < getTodayDateString()) {
+      setError('Due date cannot be in the past. Please select today or a future date.');
+      return;
+    }
+    if (!assignee) {
+      setError('Please select an assignee. Tasks cannot be created unassigned.');
+      return;
+    }
 
-    if (assignee) {
-      const selectedMember = (membersData?.data || []).find((m) => m.user?._id === assignee);
-      if (selectedMember) {
-        const memberRank = ROLE_RANKS[selectedMember.role] || 2;
-        if (memberRank > rank) {
-          setError(`Cannot assign task to someone with a higher post (${selectedMember.role})`);
-          return;
-        }
+    const isSelf = String(assignee) === String(user?._id || user?.id);
+    const selectedMember = (membersData?.data || []).find((m) => String(m.user?._id) === String(assignee));
+    if (selectedMember) {
+      if (selectedMember.user?.isDeleted || selectedMember.user?.isActive === false) {
+        setError('Cannot assign tasks to a deactivated or deleted user account.');
+        return;
+      }
+      const memberRank = ROLE_RANKS[selectedMember.role] || 2;
+      if (!isSelf && memberRank >= rank) {
+        setError(`Cannot assign task to someone with the same or higher post (${selectedMember.role}). You can only assign to members with a lower post.`);
+        return;
       }
     }
 
@@ -86,10 +99,10 @@ export const CreateTaskModal = () => {
         projectId,
         title: title.trim(),
         description,
-        status,
+        status: 'todo',
         priority,
         assignee: assignee || null,
-        dueDate: dueDate || null,
+        dueDate,
       }).unwrap();
 
       dispatch(addToast({ type: 'success', message: 'Task created successfully!' }));
@@ -185,28 +198,28 @@ export const CreateTaskModal = () => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
-              Status
+              Initial Status
             </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
+            <div
               style={{
                 width: '100%',
                 height: '40px',
                 padding: '0 12px',
                 borderRadius: 'var(--cw-radius-md)',
                 border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-input-bg)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '14px',
-                outline: 'none',
+                backgroundColor: 'var(--cw-bg-surface-secondary)',
+                color: 'var(--cw-text-secondary)',
+                fontSize: '13px',
+                fontWeight: '600',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
               }}
             >
-              <option value="todo">To Do</option>
-              <option value="in_progress">In Progress</option>
-              <option value="in_review">In Review</option>
-              <option value="completed">Completed</option>
-            </select>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--cw-primary-purple)' }} />
+              <span>To Do</span>
+              <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)', marginLeft: 'auto' }}>Default</span>
+            </div>
           </div>
 
           <div>
@@ -239,10 +252,11 @@ export const CreateTaskModal = () => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
-              Assignee
+              Assignee *
             </label>
             <select
               value={assignee}
+              required
               onChange={(e) => setAssignee(e.target.value)}
               style={{
                 width: '100%',
@@ -256,17 +270,33 @@ export const CreateTaskModal = () => {
                 outline: 'none',
               }}
             >
-              <option value="">Unassigned</option>
+              <option value="" disabled>-- Select Assignee * --</option>
               {(membersData?.data || []).map((m) => {
+                const isUserDeleted = m.user?.isDeleted || m.user?.isActive === false;
                 const memberRank = ROLE_RANKS[m.role] || 2;
-                const isHigherPost = memberRank > rank;
+                const isSelf = String(m.user?._id || '') === String(user?._id || user?.id || '');
+                const isSameOrHigherPost = !isSelf && memberRank >= rank;
+
+                if (isUserDeleted) {
+                  return (
+                    <option
+                      key={m.user?._id || m._id}
+                      value={m.user?._id}
+                      disabled
+                      style={{ color: 'var(--cw-text-tertiary)', textDecoration: 'line-through' }}
+                    >
+                      ❌ {m.user?.name || 'Deleted User'} (Deleted Account)
+                    </option>
+                  );
+                }
+
                 return (
                   <option
-                    key={m.user?._id}
+                    key={m.user?._id || m._id}
                     value={m.user?._id}
-                    disabled={isHigherPost}
+                    disabled={isSameOrHigherPost}
                   >
-                    {m.user?.name} ({m.role}){isHigherPost ? ' — Higher post (Cannot assign)' : ''}
+                    {m.user?.name || 'Teammate'} ({m.role || 'Member'}){isSameOrHigherPost ? ' — Same or Higher Post (Cannot assign)' : ''}
                   </option>
                 );
               })}
@@ -276,6 +306,8 @@ export const CreateTaskModal = () => {
           <Input
             label="Due Date"
             type="date"
+            required
+            min={getTodayDateString()}
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
           />

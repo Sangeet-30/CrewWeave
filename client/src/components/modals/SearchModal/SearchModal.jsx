@@ -5,6 +5,7 @@ import { Search, FolderKanban, CheckSquare, Users, X } from 'lucide-react';
 import { setSearchModalOpen, openTaskDrawer } from '../../../features/ui/uiSlice';
 import { useGetProjectsQuery, useGetMyTasksQuery, useGetMembersQuery } from '../../../services/api';
 import Badge from '../../ui/Badge/Badge';
+import { isTaskOverdue } from '../../../utils';
 import styles from './SearchModal.module.css';
 
 export const SearchModal = () => {
@@ -119,6 +120,9 @@ export const SearchModal = () => {
                 >
                   <CheckSquare size={16} style={{ color: 'var(--cw-info)' }} />
                   <span style={{ fontWeight: '500', flex: 1 }}>{task.title}</span>
+                  {isTaskOverdue(task) && (
+                    <Badge variant="overdue" withDot>Overdue</Badge>
+                  )}
                   <Badge variant={task.status}>{task.status}</Badge>
                 </div>
               ))}
@@ -135,7 +139,7 @@ export const SearchModal = () => {
                   onClick={handleSelectMember}
                 >
                   <Users size={16} style={{ color: 'var(--cw-success)' }} />
-                  <span style={{ fontWeight: '500', flex: 1 }}>{member.user?.name}</span>
+                  <span style={{ fontWeight: '500', flex: 1 }}>{member.user?.name || 'Member'}</span>
                   <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)' }}>{member.role}</span>
                 </div>
               ))}

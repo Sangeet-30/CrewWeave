@@ -36,6 +36,13 @@
   border: 1px solid rgba(22, 163, 106, 0.25);
 }
 
+.overdue {
+  background-color: var(--cw-danger-bg);
+  color: var(--cw-danger);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  font-weight: 700;
+}
+
 /* Priority variants */
 .low {
   background-color: var(--cw-bg-surface-secondary);

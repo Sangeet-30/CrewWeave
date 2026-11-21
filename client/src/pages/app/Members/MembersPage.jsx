@@ -237,7 +237,7 @@ export const MembersPage = () => {
                     {member.user?.avatar ? (
                       <img
                         src={member.user.avatar}
-                        alt={member.user.name}
+                        alt={member.user?.name || 'Member'}
                         style={{
                           width: '42px',
                           height: '42px',
@@ -261,7 +261,7 @@ export const MembersPage = () => {
                           fontSize: '15px',
                         }}
                       >
-                        {member.user?.name?.charAt(0).toUpperCase()}
+                        {member.user?.name?.charAt(0).toUpperCase() || 'M'}
                       </div>
                     )}
 
@@ -275,7 +275,7 @@ export const MembersPage = () => {
                             color: isUserDeleted ? 'var(--cw-text-secondary)' : 'var(--cw-text-primary)',
                           }}
                         >
-                          {member.user?.name}
+                          {member.user?.name || (isUserDeleted ? 'Deleted Account' : 'Member')}
                         </span>
                         {isUserDeleted && (
                           <Badge variant="red">Account Deleted</Badge>

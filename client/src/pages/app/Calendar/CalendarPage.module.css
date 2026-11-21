@@ -240,6 +240,13 @@
   filter: brightness(0.97);
 }
 
+.taskChipOverdue {
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  background-color: var(--cw-danger-bg) !important;
+  color: var(--cw-danger) !important;
+  border-left: 3px solid var(--cw-danger) !important;
+}
+
 .taskDot {
   width: 6px;
   height: 6px;

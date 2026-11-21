@@ -140,7 +140,7 @@ export const WorkspacesPage = () => {
                       {inv.workspace?.logo ? (
                         <img
                           src={inv.workspace.logo}
-                          alt={inv.workspace.name}
+                          alt={inv.workspace?.name || 'Workspace'}
                           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       ) : (
@@ -148,7 +148,7 @@ export const WorkspacesPage = () => {
                       )}
                     </div>
                     <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: '800', margin: 0 }}>{inv.workspace?.name}</h3>
+                      <h3 style={{ fontSize: '15px', fontWeight: '800', margin: 0 }}>{inv.workspace?.name || 'Workspace'}</h3>
                       <span style={{ fontSize: '12px', color: 'var(--cw-text-secondary)' }}>
                         Invited by {inv.invitedBy?.name || 'Teammate'}
                       </span>
@@ -167,7 +167,7 @@ export const WorkspacesPage = () => {
                     size="sm"
                     icon={<Check size={14} />}
                     loading={actionLoading === inv._id}
-                    onClick={() => handleAccept(inv._id, inv.workspace?._id, inv.workspace?.name)}
+                    onClick={() => handleAccept(inv._id, inv.workspace?._id, inv.workspace?.name || 'Workspace')}
                     style={{ flex: 1 }}
                   >
                     Join Workspace
@@ -177,7 +177,7 @@ export const WorkspacesPage = () => {
                     size="sm"
                     icon={<X size={14} />}
                     loading={actionLoading === inv._id}
-                    onClick={() => handleReject(inv._id, inv.workspace?.name)}
+                    onClick={() => handleReject(inv._id, inv.workspace?.name || 'Workspace')}
                   >
                     Decline
                   </Button>
@@ -241,15 +241,15 @@ export const WorkspacesPage = () => {
                       {ws.logo ? (
                         <img
                           src={ws.logo}
-                          alt={ws.name}
+                          alt={ws?.name || 'Workspace'}
                           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       ) : (
-                        ws.name.charAt(0).toUpperCase()
+                        ws?.name?.charAt(0).toUpperCase() || 'W'
                       )}
                     </div>
                     <div>
-                      <h3 style={{ fontSize: '17px', fontWeight: '800' }}>{ws.name}</h3>
+                      <h3 style={{ fontSize: '17px', fontWeight: '800' }}>{ws?.name || 'Workspace'}</h3>
                       <Badge variant="purple">{ws.role || 'Member'}</Badge>
                     </div>
                   </div>

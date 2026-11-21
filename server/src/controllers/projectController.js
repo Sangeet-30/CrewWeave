@@ -5,6 +5,16 @@ import TaskDependency from '../models/TaskDependency.js';
 import { logActivity } from '../services/activityService.js';
 import { broadcastWorkspaceEvent } from '../sockets/socketHandler.js';
 
+const isPastDate = (dateVal) => {
+  if (!dateVal) return false;
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return target < today;
+};
+
 export const getProjects = async (req, res, next) => {
   try {
     const { workspaceId } = req.params;
@@ -60,6 +70,13 @@ export const createProject = async (req, res, next) => {
   try {
     const { workspaceId } = req.params;
     const { name, description, coverImage, priority, status, members, startDate, dueDate } = req.body;
+
+    if (dueDate && isPastDate(dueDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target due date cannot be in the past. Please select today or a future date.',
+      });
+    }
 
     const projectMembers = Array.from(new Set([req.user._id.toString(), ...(members || [])]));
 
@@ -158,6 +175,37 @@ export const updateProject = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Project not found.' });
     }
 
+    const projectOwnerId = (project.owner?._id || project.owner)?.toString();
+    const isCreator = Boolean(projectOwnerId) && projectOwnerId === req.user._id.toString();
+
+    // Strict Rule: Only the project creator can edit this project (including details, complete, or reopen)
+    if (!isCreator) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only the project creator can edit this project.',
+      });
+    }
+
+    const previousStatus = project.status;
+    const nextStatus = req.body.status;
+    const isMarkingCompleted = nextStatus === PROJECT_STATUS.COMPLETED && previousStatus !== PROJECT_STATUS.COMPLETED;
+    const isReopening = previousStatus === PROJECT_STATUS.COMPLETED && nextStatus && nextStatus !== PROJECT_STATUS.COMPLETED;
+
+    // Completed project lock: cannot edit project details while completed unless reopening
+    if (project.status === 'completed' && !isReopening) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: This project is completed and locked. Reopen the project to make changes.',
+      });
+    }
+
+    if (req.body.dueDate && isPastDate(req.body.dueDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target due date cannot be in the past. Please select today or a future date.',
+      });
+    }
+
     const fields = ['name', 'description', 'coverImage', 'status', 'priority', 'startDate', 'dueDate', 'members', 'isArchived'];
     fields.forEach((field) => {
       if (req.body[field] !== undefined) {
@@ -167,25 +215,70 @@ export const updateProject = async (req, res, next) => {
 
     await project.save();
 
+    if (isMarkingCompleted) {
+      // Automatically complete all tasks in this project
+      await Task.updateMany(
+        { project: project._id, status: { $ne: TASK_STATUS.COMPLETED } },
+        { $set: { status: TASK_STATUS.COMPLETED, completedAt: new Date() } }
+      );
+
+      await logActivity({
+        workspace: project.workspace,
+        project: project._id,
+        actor: req.user._id,
+        action: `marked project "${project.name}" as completed and closed all tasks`,
+        entityType: 'project',
+        entityId: project._id,
+        metadata: { status: PROJECT_STATUS.COMPLETED },
+      });
+
+      broadcastWorkspaceEvent(project.workspace.toString(), 'project:completed', {
+        projectId: project._id,
+        completedAt: new Date(),
+      });
+      broadcastWorkspaceEvent(project.workspace.toString(), 'tasks:bulk_completed', {
+        projectId: project._id,
+      });
+    } else if (isReopening) {
+      await logActivity({
+        workspace: project.workspace,
+        project: project._id,
+        actor: req.user._id,
+        action: `reopened project "${project.name}" (status: ${project.status})`,
+        entityType: 'project',
+        entityId: project._id,
+        metadata: { status: project.status },
+      });
+
+      broadcastWorkspaceEvent(project.workspace.toString(), 'project:reopened', {
+        projectId: project._id,
+        status: project.status,
+      });
+    } else {
+      await logActivity({
+        workspace: project.workspace,
+        project: project._id,
+        actor: req.user._id,
+        action: `updated project "${project.name}"`,
+        entityType: 'project',
+        entityId: project._id,
+      });
+    }
+
     const updatedProject = await project.populate([
       { path: 'owner', select: 'name email avatar' },
       { path: 'members', select: 'name email avatar' },
     ]);
 
-    await logActivity({
-      workspace: project.workspace,
-      project: project._id,
-      actor: req.user._id,
-      action: `updated project "${project.name}"`,
-      entityType: 'project',
-      entityId: project._id,
-    });
-
     broadcastWorkspaceEvent(project.workspace.toString(), 'project:updated', updatedProject);
 
     res.json({
       success: true,
-      message: 'Project updated successfully.',
+      message: isMarkingCompleted
+        ? 'Project marked as completed! All tasks have been completed and locked.'
+        : isReopening
+        ? 'Project reopened successfully!'
+        : 'Project updated successfully.',
       data: updatedProject,
     });
   } catch (error) {
