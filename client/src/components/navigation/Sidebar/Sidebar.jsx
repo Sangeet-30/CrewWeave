@@ -15,9 +15,10 @@ import {
   ChevronsUpDown,
   Check,
   Plus,
+  X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { setMobileSidebarOpen, openModal } from '../../../features/ui/uiSlice';
+import { setMobileSidebarOpen, setSidebarCollapsed, openModal } from '../../../features/ui/uiSlice';
 import { setCurrentWorkspace } from '../../../features/auth/authSlice';
 import { useGetNotificationsQuery, useGetMyWorkspacesQuery, useGetReceivedInvitationsQuery } from '../../../services/api';
 import { Symbol } from '../../brand/Symbol';
@@ -233,6 +234,14 @@ export const Sidebar = () => {
 
   return (
     <>
+      {mobileOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={() => dispatch(setMobileSidebarOpen(false))}
+          aria-hidden="true"
+        />
+      )}
+
       <aside
         className={clsx(
           styles.sidebar,
@@ -255,6 +264,16 @@ export const Sidebar = () => {
               </span>
             )}
           </Link>
+
+          <button
+            type="button"
+            className={styles.mobileCloseBtn}
+            onClick={() => dispatch(setMobileSidebarOpen(false))}
+            aria-label="Collapse sidebar"
+            title="Close sidebar"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Workspace Quick Switcher */}

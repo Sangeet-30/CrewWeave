@@ -3,20 +3,21 @@ import { verifyAccessToken } from '../utils/jwt.js';
 
 export const authenticate = async (req, res, next) => {
   try {
-    let token = null;
-
-    // Check Authorization header: Bearer <token>
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      token = req.headers.authorization.split(' ')[1];
-    } else if (req.cookies && req.cookies.accessToken) {
-      // Check HTTP-only cookie
-      token = req.cookies.accessToken;
+    // Explicitly reject Bearer tokens to enforce the HTTP-only cookie authentication policy
+    if (req.headers.authorization) {
+      return res.status(401).json({
+        success: false,
+        message: 'Bearer authorization header is not accepted. HTTP-only cookie authentication is strictly enforced.',
+      });
     }
+
+    // Authenticate exclusively via secure HTTP-only access cookie
+    const token = req.cookies?.accessToken;
 
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: 'Authentication required. No token provided.',
+        message: 'Authentication required. HTTP-only access cookie missing.',
       });
     }
 

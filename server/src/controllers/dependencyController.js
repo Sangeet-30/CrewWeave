@@ -1,9 +1,8 @@
 import TaskDependency from '../models/TaskDependency.js';
 import Task from '../models/Task.js';
-import Project from '../models/Project.js';
-import { ROLE_RANKS } from '../models/WorkspaceMember.js';
+import { checkProjectAccess } from '../utils/projectAuth.js';
 import { logActivity } from '../services/activityService.js';
-import { broadcastWorkspaceEvent } from '../sockets/socketHandler.js';
+import { broadcastProjectEvent } from '../sockets/socketHandler.js';
 
 // Recursive check for circular dependencies
 async function checkCircularDependency(currentTaskId, targetTaskId, visited = new Set()) {
@@ -28,6 +27,22 @@ async function checkCircularDependency(currentTaskId, targetTaskId, visited = ne
 export const getDependencies = async (req, res, next) => {
   try {
     const { taskId } = req.params;
+
+    const task = await Task.findById(taskId);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.found) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
+    }
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to view dependencies for this project.',
+      });
+    }
 
     const dependencies = await TaskDependency.find({
       $or: [{ task: taskId }, { dependsOnTask: taskId }],
@@ -68,8 +83,37 @@ export const createDependency = async (req, res, next) => {
       });
     }
 
-    const project = await Project.findById(task.project);
-    if (project && project.status === 'completed') {
+    // Verify both tasks belong to the same workspace
+    if (task.workspace.toString() !== targetTask.workspace.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Dependencies can only be created between tasks within the same workspace.',
+      });
+    }
+
+    const [sourceAccess, targetAccess] = await Promise.all([
+      checkProjectAccess(task.project, req.user._id, req.membership),
+      checkProjectAccess(targetTask.project, req.user._id, req.membership),
+    ]);
+
+    if (!sourceAccess.allowed || !targetAccess.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have project-level access to link these tasks.',
+      });
+    }
+
+    if (sourceAccess.membership.role === 'Viewer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Viewers are not permitted to manage task dependencies.',
+      });
+    }
+
+    const project = sourceAccess.project;
+    const targetProject = targetAccess.project;
+
+    if ((project && project.status === 'completed') || (targetProject && targetProject.status === 'completed')) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Cannot add dependencies for tasks in a completed project. Reopen the project first.',
@@ -78,12 +122,20 @@ export const createDependency = async (req, res, next) => {
 
     const isCreator = task.reporter && task.reporter.toString() === req.user._id.toString();
     const isAssignee = task.assignee && task.assignee.toString() === req.user._id.toString();
-    const userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+    const userRank = sourceAccess.userRank;
 
-    if (!isCreator && !isAssignee && userRank < 3) {
+    const canManageInProject =
+      isCreator ||
+      isAssignee ||
+      userRank >= 5 ||
+      sourceAccess.isProjectOwner ||
+      sourceAccess.isProjectManager ||
+      (userRank === 3 && sourceAccess.isProjectMember);
+
+    if (!canManageInProject) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: Only the task creator, assignee, or team leadership can add dependencies.',
+        message: 'Forbidden: Only the task creator, assignee, or project leadership can add dependencies.',
       });
     }
 
@@ -130,7 +182,15 @@ export const createDependency = async (req, res, next) => {
       entityId: dependency._id,
     });
 
-    broadcastWorkspaceEvent(task.workspace.toString(), 'dependency:created', populated);
+    broadcastProjectEvent(task.project.toString(), 'dependency:created', populated);
+    if (targetTask.project.toString() !== task.project.toString()) {
+      broadcastProjectEvent(targetTask.project.toString(), 'dependency:created', {
+        _id: dependency._id,
+        task: task._id,
+        dependsOnTask: targetTask._id,
+        dependencyType: dependency.dependencyType,
+      });
+    }
 
     res.status(201).json({
       success: true,
@@ -152,28 +212,49 @@ export const deleteDependency = async (req, res, next) => {
     }
 
     const task = await Task.findById(dependency.task);
-    const project = task ? await Project.findById(task.project) : null;
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to remove dependencies in this project.',
+      });
+    }
+
+    const project = access.project;
     if (project && project.status === 'completed') {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Cannot remove dependencies from a completed project. Reopen the project first.',
       });
     }
-    const isCreator = task?.reporter && task.reporter.toString() === req.user._id.toString();
-    const isAssignee = task?.assignee && task.assignee.toString() === req.user._id.toString();
-    const userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+    const isCreator = task.reporter && task.reporter.toString() === req.user._id.toString();
+    const isAssignee = task.assignee && task.assignee.toString() === req.user._id.toString();
+    const userRank = access.userRank;
 
-    if (!isCreator && !isAssignee && userRank < 3) {
+    const canManageInProject =
+      isCreator ||
+      isAssignee ||
+      userRank >= 5 ||
+      access.isProjectOwner ||
+      access.isProjectManager ||
+      (userRank === 3 && access.isProjectMember);
+
+    if (!canManageInProject) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: Only the task creator, assignee, or team leadership can remove dependencies.',
+        message: 'Forbidden: Only the task creator, assignee, or project leadership can remove dependencies.',
       });
     }
 
     await TaskDependency.deleteOne({ _id: dependencyId });
 
-    broadcastWorkspaceEvent(dependency.workspace.toString(), 'dependency:deleted', {
+    broadcastProjectEvent(task.project.toString(), 'dependency:deleted', {
       dependencyId,
+      projectId: task.project,
       taskId: dependency.task,
       dependsOnTask: dependency.dependsOnTask,
     });

@@ -9,6 +9,7 @@ export const Logo = ({
   className = '',
   variant = null,
   showTagline = true,
+  compactOnMobile = false,
   useSvgImage = false,
   alt = 'CrewWeave — Work Together. Move Forward.',
 }) => {
@@ -43,7 +44,7 @@ export const Logo = ({
 
   return (
     <div
-      className={`${styles.logoContainer} ${className}`}
+      className={`${styles.logoContainer} ${compactOnMobile ? styles.compactOnMobile : ''} ${className}`}
       style={{ height: `${height}px` }}
       aria-label={alt}
     >
@@ -68,6 +69,7 @@ Logo.propTypes = {
   className: PropTypes.string,
   variant: PropTypes.oneOf(['light', 'dark']),
   showTagline: PropTypes.bool,
+  compactOnMobile: PropTypes.bool,
   useSvgImage: PropTypes.bool,
   alt: PropTypes.string,
 };

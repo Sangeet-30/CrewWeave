@@ -148,3 +148,28 @@ export const deleteNotification = async (req, res, next) => {
     next(error);
   }
 };
+
+export const deleteAllNotifications = async (req, res, next) => {
+  try {
+    const { workspaceId } = req.body || {};
+    const query = { recipient: req.user._id };
+    if (workspaceId && workspaceId !== 'all') {
+      query.workspace = workspaceId;
+    }
+
+    const result = await Notification.deleteMany(query);
+
+    const remainingUnread = await Notification.countDocuments({
+      recipient: req.user._id,
+      isRead: false,
+    });
+
+    res.json({
+      success: true,
+      message: 'All notifications deleted.',
+      data: { deletedCount: result.deletedCount, unreadCount: remainingUnread },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

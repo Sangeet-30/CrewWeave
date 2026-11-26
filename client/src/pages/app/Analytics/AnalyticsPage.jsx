@@ -126,14 +126,14 @@ export const AnalyticsPage = () => {
 
       {/* KPI Summary Cards */}
       {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '18px' }}>
+        <div className="cw-grid-4" style={{ gap: '18px' }}>
           <Skeleton height="92px" />
           <Skeleton height="92px" />
           <Skeleton height="92px" />
           <Skeleton height="92px" />
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '18px' }}>
           <div style={{ padding: '22px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)' }}>
             <div style={{ fontSize: '13px', fontWeight: '500', color: 'var(--cw-text-secondary)' }}>Total Tasks</div>
             <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '6px', color: 'var(--cw-text-primary)' }}>{data.totalTasks || 0}</div>
@@ -160,9 +160,9 @@ export const AnalyticsPage = () => {
       )}
 
       {/* Section 1: Productivity Trends & Status Breakdown */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1.1fr)', gap: '24px' }}>
+      <div className="cw-analytics-split">
         {/* Monthly Productivity (Spacious Area Chart) */}
-        <div style={{ padding: '26px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ minWidth: 0, padding: '26px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: '700' }}>Monthly Productivity</h3>
@@ -171,9 +171,9 @@ export const AnalyticsPage = () => {
             <Badge variant="purple"><TrendingUp size={12} style={{ marginRight: '3px' }} /> Throughput</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 280 }}>
+          <div style={{ width: '100%', minWidth: 0, height: 280 }}>
             {data.monthlyProductivity?.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={280} minWidth={0}>
                 <AreaChart data={data.monthlyProductivity}>
                   <XAxis dataKey="_id" stroke="var(--cw-text-secondary)" fontSize={12} />
                   <YAxis stroke="var(--cw-text-secondary)" fontSize={12} allowDecimals={false} />
@@ -214,7 +214,7 @@ export const AnalyticsPage = () => {
         </div>
 
         {/* Status Distribution (Donut Chart with Green Completed) */}
-        <div style={{ padding: '26px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ minWidth: 0, padding: '26px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: '700' }}>Task Status Distribution</h3>
@@ -223,9 +223,9 @@ export const AnalyticsPage = () => {
             <Badge variant="neutral">{data.totalTasks || 0} Total</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 210, position: 'relative' }}>
+          <div style={{ width: '100%', minWidth: 0, height: 210, position: 'relative' }}>
             {formattedStatusBreakdown.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={210} minWidth={0}>
                 <PieChart>
                   <Pie
                     data={formattedStatusBreakdown}
@@ -235,8 +235,8 @@ export const AnalyticsPage = () => {
                     outerRadius={78}
                     paddingAngle={4}
                   >
-                    {formattedStatusBreakdown.map((entry) => (
-                      <Cell key={`cell-${entry.status}`} fill={entry.color} />
+                    {formattedStatusBreakdown.map((entry, idx) => (
+                      <Cell key={`cell-${entry.status || idx}-${idx}`} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip
@@ -260,8 +260,8 @@ export const AnalyticsPage = () => {
 
           {/* Clean Status Legend with Counts & Percentages */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--cw-border-subtle)' }}>
-            {formattedStatusBreakdown.map((item) => (
-              <div key={item.status} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
+            {formattedStatusBreakdown.map((item, idx) => (
+              <div key={`${item.status || item.name}-${idx}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: item.color }} />
                   <span style={{ color: 'var(--cw-text-secondary)' }}>{item.name}</span>
@@ -287,9 +287,9 @@ export const AnalyticsPage = () => {
           <Badge variant="purple"><Users size={12} style={{ marginRight: '3px' }} /> Capacity</Badge>
         </div>
 
-        <div style={{ width: '100%', height: 300 }}>
+        <div style={{ width: '100%', minWidth: 0, height: 300 }}>
           {data.teamWorkload?.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={300} minWidth={0}>
               <BarChart data={data.teamWorkload} margin={{ top: 10, right: 20, left: 0, bottom: 30 }}>
                 <XAxis
                   dataKey="name"
@@ -365,7 +365,7 @@ export const AnalyticsPage = () => {
       </div>
 
       {/* Section 3: Task Priority Breakdown & Project Delivery Comparison */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '24px' }}>
+      <div className="cw-grid-2-lg">
         {/* Task Priority Distribution */}
         <div style={{ padding: '26px', borderRadius: 'var(--cw-radius-xl)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-card-border)', boxShadow: 'var(--cw-shadow-sm)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -377,8 +377,8 @@ export const AnalyticsPage = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, justifyContent: 'center' }}>
-            {formattedPriorityBreakdown.map((p) => (
-              <div key={p.priority} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {formattedPriorityBreakdown.map((p, idx) => (
+              <div key={`${p.priority || p.name}-${idx}`} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: '600' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: p.color }} />

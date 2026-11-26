@@ -1,17 +1,14 @@
+import './config/env.js';
 import http from 'http';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/database.js';
 import { corsOptions } from './config/cors.js';
 import { initSocket } from './sockets/socketHandler.js';
 import { startDeadlineReminderScheduler } from './jobs/deadlineReminderJob.js';
+import {
+  startCloudinaryCleanupScheduler,
+  stopCloudinaryCleanupScheduler,
+} from './jobs/cloudinaryCleanupJob.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -28,6 +25,9 @@ const startServer = async () => {
     // Start background job for deadline reminders
     startDeadlineReminderScheduler();
 
+    // Start background job for retrying pending Cloudinary deletions
+    startCloudinaryCleanupScheduler();
+
     server.listen(PORT, () => {
       console.log(`===============================================`);
       console.log(`🚀 CrewWeave Server running on port ${PORT}`);
@@ -38,6 +38,7 @@ const startServer = async () => {
 
     const gracefulShutdown = async (signal) => {
       console.log(`\n[Server] Received ${signal}. Closing gracefully...`);
+      stopCloudinaryCleanupScheduler();
       server.close(async () => {
         await disconnectDB();
         console.log('[Server] Database disconnected. Process exiting.');

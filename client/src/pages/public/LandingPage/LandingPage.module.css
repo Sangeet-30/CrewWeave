@@ -287,6 +287,12 @@
 }
 
 @media (max-width: 640px) {
+  .hero {
+    padding: 40px 16px 36px;
+  }
+  .mockupBody {
+    padding: 16px;
+  }
   .featuresGrid {
     grid-template-columns: 1fr;
   }

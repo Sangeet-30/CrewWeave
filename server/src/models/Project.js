@@ -43,6 +43,16 @@ const projectSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    manager: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    managers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     members: [
       {
         type: mongoose.Schema.Types.ObjectId,

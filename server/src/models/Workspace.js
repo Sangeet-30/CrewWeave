@@ -43,6 +43,17 @@ const workspaceSchema = new mongoose.Schema(
         default: false,
       },
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    demoIdentifier: {
+      type: String,
+      default: null,
+      sparse: true,
+      index: true,
+    },
   },
   {
     timestamps: true,

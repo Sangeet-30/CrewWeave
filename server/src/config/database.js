@@ -1,18 +1,15 @@
+import './env.js';
+import mongoose from 'mongoose';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Ensure server/.env is loaded if not already loaded
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-
 // Ensure in-memory server can locate the pre-cached binary in server/node_modules/.cache
 if (!process.env.MONGOMS_STARTUP_TIMEOUT) {
-  process.env.MONGOMS_STARTUP_TIMEOUT = '30000';
+  process.env.MONGOMS_STARTUP_TIMEOUT = '60000';
 }
 if (!process.env.MONGOMS_DOWNLOAD_DIR) {
   process.env.MONGOMS_DOWNLOAD_DIR = path.resolve(__dirname, '../../node_modules/.cache/mongodb-memory-server');
@@ -37,68 +34,70 @@ export const connectDB = async () => {
     return mongoose.connection;
   }
 
-  let TARGET_DB_NAME = process.env.MONGODB_DB_NAME || 'CrewWeave';
+  const TARGET_DB_NAME = 'CrewWeave';
 
   try {
     let mongoUri;
 
-    // Use in-memory MongoDB strictly during automated test runs
+    // Use in-memory MongoDB replica set strictly during automated test runs to support real transactions
     if (process.env.NODE_ENV === 'test') {
       if (!mongoMemoryServer) {
-        mongoMemoryServer = await MongoMemoryServer.create({
-          instance: {
+        mongoMemoryServer = await MongoMemoryReplSet.create({
+          replSet: {
+            count: 1,
             dbName: TARGET_DB_NAME,
-            launchTimeout: 30000,
+            storageEngine: 'wiredTiger',
           },
-          spawn: { timeout: 30000 },
+          instanceOpts: [{ launchTimeout: 60000 }],
         });
       }
       mongoUri = mongoMemoryServer.getUri();
       console.log(`[Database] Test environment detected. Using in-memory MongoDB at: ${mongoUri}`);
     } else {
       mongoUri = process.env.MONGODB_URI || `mongodb://127.0.0.1:27017/${TARGET_DB_NAME}`;
-
-      // Check if URI specifies a database and MONGODB_DB_NAME was not explicitly set
-      if (!process.env.MONGODB_DB_NAME) {
-        try {
-          const parsedUrl = new URL(mongoUri.replace('mongodb+srv://', 'http://').replace('mongodb://', 'http://'));
-          const pathDb = parsedUrl.pathname.replace(/^\//, '');
-          if (pathDb) {
-            TARGET_DB_NAME = pathDb;
-          }
-        } catch (_) {}
-      }
-
       console.log(`[Database] Connecting to MongoDB: ${maskMongoUri(mongoUri)}`);
     }
 
-    // Connect with explicit dbName option to guarantee exact database targeting
-    let conn = await mongoose.connect(mongoUri, {
+    // Connect with explicit dbName: 'CrewWeave' to guarantee exact database targeting
+    const conn = await mongoose.connect(mongoUri, {
       dbName: TARGET_DB_NAME,
       autoIndex: true,
     });
 
-    // Verify Atlas user role permissions to guarantee write operations succeed
+    const activeDbName = conn.connection.name;
+    if (activeDbName !== TARGET_DB_NAME) {
+      throw new Error(
+        `[Database Error] Target database mismatch: connected to "${activeDbName}" instead of required "${TARGET_DB_NAME}". Startup aborted.`
+      );
+    }
+
+    // Verify Atlas user role permissions to guarantee write operations succeed on CrewWeave
     if (process.env.NODE_ENV !== 'test') {
       try {
         const status = await conn.connection.db.command({ connectionStatus: 1 });
         const roles = status?.authInfo?.authenticatedUserRoles || [];
-        const rwRole = roles.find((r) => (r.role === 'readWrite' || r.role === 'dbOwner') && r.db !== 'admin');
-        if (rwRole && rwRole.db && rwRole.db !== conn.connection.name) {
-          console.warn(`[Database Notice] Atlas user is restricted to database "${rwRole.db}". Switching to "${rwRole.db}" so data writes succeed.`);
-          await mongoose.disconnect();
-          conn = await mongoose.connect(mongoUri, {
-            dbName: rwRole.db,
-            autoIndex: true,
-          });
-          TARGET_DB_NAME = rwRole.db;
+        if (roles.length > 0) {
+          const hasCrewWeaveAccess = roles.some(
+            (r) =>
+              (r.role === 'readWrite' || r.role === 'dbOwner' || r.role === 'atlasAdmin' || r.role === 'root' || r.role === 'readWriteAnyDatabase') &&
+              (r.db === TARGET_DB_NAME || r.db === 'admin')
+          );
+          if (!hasCrewWeaveAccess) {
+            const assignedDbs = roles.map((r) => `${r.role}@${r.db}`).join(', ');
+            throw new Error(
+              `[Database Permission Error] Configured Atlas database user lacks readWrite permissions on '${TARGET_DB_NAME}'. Current roles: [${assignedDbs}]. Automatic database switching has been completely removed. Please grant 'readWrite' permissions on '${TARGET_DB_NAME}' to your database user in MongoDB Atlas (Database Access > Edit User).`
+            );
+          }
         }
       } catch (err) {
-        // Ignore if unprivileged or non-Atlas
+        // If it's our permission error, rethrow it
+        if (err.message && err.message.includes('[Database Permission Error]')) {
+          throw err;
+        }
+        // Non-Atlas or local mongo instances might not support connectionStatus authInfo
       }
     }
 
-    const activeDbName = conn.connection.name;
     console.log(`[Database] MongoDB connection successful.`);
     console.log(`[Database] Database name: ${activeDbName}`);
     console.log(`[Database] Database host: ${conn.connection.host}`);

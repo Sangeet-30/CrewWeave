@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -8,6 +8,8 @@ import {
   BarChart3,
   Users,
   User,
+  UserCheck,
+  UserPlus,
   CheckCircle2,
   Clock,
   Plus,
@@ -18,6 +20,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Pencil,
+  X,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -26,8 +29,11 @@ import {
   useUpdateProjectMutation,
   useDeleteProjectMutation,
   useUpdateTaskMutation,
+  useGetMembersQuery,
+  useUploadFileMutation,
 } from '../../../services/api';
 import { openModal, openTaskDrawer, addToast } from '../../../features/ui/uiSlice';
+import { joinProjectRoom, leaveProjectRoom } from '../../../services/socket';
 import useWorkspaceRole from '../../../hooks/useWorkspaceRole';
 import { processImageFile } from '../../../utils/imageUtils';
 import { isTaskOverdue, isProjectOverdue, DEFAULT_PROJECT_COVER, getTodayDateString } from '../../../utils';
@@ -43,10 +49,66 @@ export const ProjectDetailPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const currentUser = useSelector((state) => state.auth.user);
-  const { canCreateTask, canDeleteProject, canEditProject, isManagerOrAbove } = useWorkspaceRole();
+  const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
+  const { canCreateTask, canDeleteProject, canEditProject, isManagerOrAbove, isViewer, rank } = useWorkspaceRole();
 
   const { data: projectData, isLoading: projectLoading } = useGetProjectQuery(projectId);
   const project = projectData?.data;
+  const projectWorkspaceId = project?.workspace?._id || project?.workspace;
+  const isWorkspaceMismatch = Boolean(
+    projectWorkspaceId && currentWorkspaceId && String(projectWorkspaceId) !== String(currentWorkspaceId)
+  );
+
+  React.useEffect(() => {
+    if (isWorkspaceMismatch) {
+      navigate('/app/dashboard', { replace: true });
+    }
+  }, [isWorkspaceMismatch, navigate]);
+
+  React.useEffect(() => {
+    if (project?._id && !isWorkspaceMismatch) {
+      const idStr = String(project._id);
+      joinProjectRoom(idStr);
+      return () => {
+        leaveProjectRoom(idStr);
+      };
+    }
+  }, [project?._id, isWorkspaceMismatch]);
+
+  const { data: membersData } = useGetMembersQuery(currentWorkspaceId, {
+    skip: !currentWorkspaceId,
+  });
+
+  const workspaceManagers = (membersData?.data || []).filter(
+    (m) => m.role === 'Manager'
+  );
+
+  const allProjectManagers = React.useMemo(() => {
+    const list = [];
+    const seen = new Set();
+
+    if (Array.isArray(project?.managers)) {
+      project.managers.forEach((m) => {
+        if (m && (m._id || m)) {
+          const id = String(m._id || m);
+          if (!seen.has(id)) {
+            seen.add(id);
+            list.push(typeof m === 'object' ? m : { _id: id });
+          }
+        }
+      });
+    }
+
+    if (list.length === 0 && project?.manager && (project.manager._id || project.manager)) {
+      const id = String(project.manager._id || project.manager);
+      if (!seen.has(id)) {
+        seen.add(id);
+        list.push(typeof project.manager === 'object' ? project.manager : { _id: id });
+      }
+    }
+
+    return list;
+  }, [project]);
 
   const currentUserId = String(currentUser?._id || currentUser?.id || '');
   const projectOwnerId = String(project?.owner?._id || project?.owner || '');
@@ -57,14 +119,48 @@ export const ProjectDetailPage = () => {
 
   const isCompleted = project?.status === 'completed';
 
+  const canUserUpdateTaskStatus = (t) => {
+    if (!t || isCompleted || isViewer) return false;
+    if (rank >= 5) return true; // Workspace Owner or Admin
+    if (!currentUserId) return false;
+
+    const isAssignee = String(t.assignee?._id || t.assignee?.id || t.assignee || '') === currentUserId;
+    const isReporter = String(t.reporter?._id || t.reporter?.id || t.reporter || '') === currentUserId;
+    if (isAssignee || isReporter) return true;
+
+    // Project Manager check (project owner, designated manager, collaborative managers, or manager role in project.members)
+    const isProjectManager = project && (
+      String(project.owner?._id || project.owner || '') === currentUserId ||
+      String(project.manager?._id || project.manager || '') === currentUserId ||
+      allProjectManagers.some((m) => String(m._id || m) === currentUserId) ||
+      (rank === 4 && project.members?.some((m) => String(m._id || m) === currentUserId))
+    );
+    if (isProjectManager) return true;
+
+    // Project Team Leader check
+    const isTeamLeaderInProject = rank === 3 && project && (
+      project.members?.some((m) => String(m._id || m) === currentUserId)
+    );
+    if (isTeamLeaderInProject) return true;
+
+    return false;
+  };
+
   const [deleteProjectMutation, { isLoading: isDeletingProject }] = useDeleteProjectMutation();
   const [updateProjectMutation] = useUpdateProjectMutation();
   const [updateTaskMutation] = useUpdateTaskMutation();
+  const [uploadFileMutation] = useUploadFileMutation();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showRemoveCoverModal, setShowRemoveCoverModal] = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [showReopenModal, setShowReopenModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showManageManagersModal, setShowManageManagersModal] = useState(false);
+  const [teamModalTab, setTeamModalTab] = useState('managers'); // 'managers' | 'members'
+  const [selectedManagerToAdd, setSelectedManagerToAdd] = useState('');
+  const [isUpdatingManagers, setIsUpdatingManagers] = useState(false);
+  const [selectedMemberToAdd, setSelectedMemberToAdd] = useState('');
+  const [isUpdatingMembers, setIsUpdatingMembers] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editStatus, setEditStatus] = useState('in_progress');
@@ -74,6 +170,127 @@ export const ProjectDetailPage = () => {
   const [isUpdatingProject, setIsUpdatingProject] = useState(false);
   const [isStatusUpdating, setIsStatusUpdating] = useState(false);
   const coverFileInputRef = useRef(null);
+
+  const canManageTeam = rank >= 4 || isCreator;
+
+  const workspaceOwnerIds = useMemo(() => {
+    return new Set(
+      (membersData?.data || [])
+        .filter((wm) => wm.role === 'Owner')
+        .map((wm) => String(wm.user?._id || wm.user))
+    );
+  }, [membersData?.data]);
+
+  const projectTeamMembers = useMemo(() => {
+    if (!project?.members) return [];
+    const excludedIds = new Set(allProjectManagers.map((m) => String(m._id || m)));
+    excludedIds.add(projectOwnerId);
+    workspaceOwnerIds.forEach((id) => excludedIds.add(id));
+    return project.members.filter((m) => !excludedIds.has(String(m._id || m)));
+  }, [project?.members, allProjectManagers, projectOwnerId, workspaceOwnerIds]);
+
+  const availableMembersToAdd = useMemo(() => {
+    return (membersData?.data || []).filter((wm) => {
+      const userId = String(wm.user?._id || wm.user);
+      const isDeletedOrInactive = wm.user?.isDeleted || wm.user?.isActive === false;
+      const isAlreadyMember = project?.members?.some((m) => String(m._id || m) === userId);
+      const isMgr = allProjectManagers.some((m) => String(m._id || m) === userId);
+      return (
+        wm.role !== 'Owner' &&
+        !isDeletedOrInactive &&
+        !isAlreadyMember &&
+        !isMgr &&
+        userId !== projectOwnerId
+      );
+    });
+  }, [membersData?.data, project?.members, allProjectManagers, projectOwnerId]);
+
+  const availableManagersToAdd = workspaceManagers.filter(
+    (wm) => !allProjectManagers.some((pm) => String(pm._id || pm) === String(wm.user?._id || wm.user))
+  );
+
+  const handleAddMember = async () => {
+    if (!selectedMemberToAdd) return;
+    setIsUpdatingMembers(true);
+    try {
+      const currentMemberIds = (project.members || []).map((m) => String(m._id || m));
+      if (!currentMemberIds.includes(selectedMemberToAdd)) {
+        currentMemberIds.push(selectedMemberToAdd);
+      }
+      await updateProjectMutation({
+        projectId,
+        members: currentMemberIds,
+      }).unwrap();
+      setSelectedMemberToAdd('');
+      dispatch(addToast({ type: 'success', message: 'Team member added to project!' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to add member' }));
+    } finally {
+      setIsUpdatingMembers(false);
+    }
+  };
+
+  const handleRemoveMember = async (memberIdToRemove) => {
+    setIsUpdatingMembers(true);
+    try {
+      const currentMemberIds = (project.members || []).map((m) => String(m._id || m))
+        .filter((id) => id !== String(memberIdToRemove));
+
+      await updateProjectMutation({
+        projectId,
+        members: currentMemberIds,
+      }).unwrap();
+      dispatch(addToast({ type: 'success', message: 'Member removed from project.' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to remove member' }));
+    } finally {
+      setIsUpdatingMembers(false);
+    }
+  };
+
+  const handleAddManager = async () => {
+    if (!selectedManagerToAdd) return;
+    setIsUpdatingManagers(true);
+    try {
+      const currentIds = allProjectManagers.map((m) => String(m._id || m));
+      if (!currentIds.includes(selectedManagerToAdd)) {
+        currentIds.push(selectedManagerToAdd);
+      }
+      await updateProjectMutation({
+        projectId,
+        managers: currentIds,
+      }).unwrap();
+      setSelectedManagerToAdd('');
+      dispatch(addToast({ type: 'success', message: 'Manager added to project!' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to add manager' }));
+    } finally {
+      setIsUpdatingManagers(false);
+    }
+  };
+
+  const handleRemoveManager = async (managerIdToRemove) => {
+    if (String(managerIdToRemove) === projectOwnerId) {
+      dispatch(addToast({ type: 'error', message: 'Creator manager cannot be removed from the project.' }));
+      return;
+    }
+    setIsUpdatingManagers(true);
+    try {
+      const currentIds = allProjectManagers
+        .map((m) => String(m._id || m))
+        .filter((id) => id !== String(managerIdToRemove));
+
+      await updateProjectMutation({
+        projectId,
+        managers: currentIds,
+      }).unwrap();
+      dispatch(addToast({ type: 'success', message: 'Manager removed from project.' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to remove manager' }));
+    } finally {
+      setIsUpdatingManagers(false);
+    }
+  };
 
   const handleOpenEditModal = () => {
     if (project) {
@@ -128,6 +345,13 @@ export const ProjectDetailPage = () => {
       }));
       return;
     }
+    if (!canUserUpdateTaskStatus(task)) {
+      dispatch(addToast({
+        type: 'warning',
+        message: 'Only the task assignee, creator, team leader, or manager can change this task status.',
+      }));
+      return;
+    }
 
     const nextStatus = task.status === 'completed' ? 'todo' : 'completed';
     try {
@@ -177,13 +401,25 @@ export const ProjectDetailPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await processImageFile(file, { maxWidth: 1200, maxHeight: 600, quality: 0.88 });
-      await updateProjectMutation({ projectId, coverImage: dataUrl }).unwrap();
-      dispatch(addToast({ type: 'success', message: 'Project cover photo updated!' }));
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'cover');
+      if (currentWorkspaceId) {
+        formData.append('workspaceId', currentWorkspaceId);
+      }
+      if (projectId) {
+        formData.append('projectId', projectId);
+      }
+      const uploadRes = await uploadFileMutation(formData).unwrap();
+      if (uploadRes?.data?.url) {
+        await updateProjectMutation({ projectId, coverImage: uploadRes.data.url }).unwrap();
+        dispatch(addToast({ type: 'success', message: 'Project cover photo uploaded to Cloudinary!' }));
+      }
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.message || 'Failed to update cover' }));
+      dispatch(addToast({ type: 'error', message: err.data?.message || err.message || 'Failed to update cover' }));
+    } finally {
+      e.target.value = '';
     }
-    e.target.value = '';
   };
 
   const executeRemoveCover = async () => {
@@ -207,7 +443,7 @@ export const ProjectDetailPage = () => {
     }
   };
 
-  if (projectLoading) {
+  if (projectLoading || isWorkspaceMismatch) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <Skeleton height="180px" />
@@ -507,12 +743,11 @@ export const ProjectDetailPage = () => {
 
         {/* Quick Stat Counter Bar */}
         <div
+          className="cw-grid-5"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
             borderTop: '1px solid var(--cw-border-subtle)',
             backgroundColor: 'var(--cw-bg-surface-secondary)',
-            padding: '16px 28px',
+            padding: '16px 20px',
             textAlign: 'center',
           }}
         >
@@ -581,6 +816,114 @@ export const ProjectDetailPage = () => {
         </div>
       )}
 
+      {/* Project Leadership & Managers Section */}
+      <div
+        style={{
+          background: 'var(--cw-card-bg)',
+          borderRadius: 'var(--cw-radius-xl)',
+          border: '1px solid var(--cw-card-border)',
+          padding: '10px 18px',
+          boxShadow: 'var(--cw-shadow-sm)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Users size={15} color="var(--cw-primary-purple)" />
+            <h3 style={{ fontSize: '13px', fontWeight: '700', margin: 0 }}>
+              Leadership & Managers ({allProjectManagers.length}):
+            </h3>
+          </div>
+
+          {allProjectManagers.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+              {allProjectManagers.map((m) => {
+                const managerId = String(m._id || m);
+                const isCreatorLead = managerId === projectOwnerId;
+
+                return (
+                  <div
+                    key={managerId}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      padding: '4px 10px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      backgroundColor: 'var(--cw-bg-surface-secondary)',
+                      border: '1px solid var(--cw-border-subtle)',
+                    }}
+                  >
+                    {m.avatar ? (
+                      <img
+                        src={m.avatar}
+                        alt={m.name || 'Manager'}
+                        style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '50%',
+                          backgroundColor: isCreatorLead ? 'var(--cw-primary-purple)' : '#4B5563',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                        }}
+                      >
+                        {(m.name || 'M').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--cw-text-primary)' }}>
+                      {m.name || m.email || 'Manager'}
+                    </span>
+
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: '700',
+                        padding: '1px 5px',
+                        borderRadius: 'var(--cw-radius-sm)',
+                        backgroundColor: isCreatorLead ? 'rgba(104, 71, 232, 0.15)' : 'rgba(59, 130, 246, 0.12)',
+                        color: isCreatorLead ? 'var(--cw-primary-purple)' : 'var(--cw-accent-blue)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {isCreatorLead ? 'Lead Creator' : 'Co-Manager'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', fontStyle: 'italic' }}>
+              No manager assigned yet
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<UserCheck size={13} />}
+            onClick={() => setShowManageManagersModal(true)}
+            style={{ height: '28px', padding: '0 10px', fontSize: '12px' }}
+          >
+            {rank >= 5 ? 'Manage Team & Managers' : canManageTeam ? 'Manage Team Members' : 'View Team Details'}
+          </Button>
+        </div>
+      </div>
+
       {/* Task List Table */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -625,24 +968,35 @@ export const ProjectDetailPage = () => {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <button
-                      type="button"
-                      disabled={isCompleted}
-                      onClick={(e) => handleToggleComplete(e, task)}
-                      title={isCompleted ? 'Project is completed (locked)' : (task.status === 'completed' ? 'Mark as incomplete' : 'Mark as completed')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        cursor: isCompleted ? 'not-allowed' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        color: task.status === 'completed' ? 'var(--cw-success)' : 'var(--cw-text-tertiary)',
-                        opacity: isCompleted ? 0.7 : 1,
-                      }}
-                    >
-                      <CheckCircle2 size={18} />
-                    </button>
+                    {(() => {
+                      const canToggle = canUserUpdateTaskStatus(task);
+                      return (
+                        <button
+                          type="button"
+                          disabled={isCompleted || !canToggle}
+                          onClick={(e) => handleToggleComplete(e, task)}
+                          title={
+                            isCompleted
+                              ? 'Project is completed (locked)'
+                              : !canToggle
+                              ? "Only the task assignee, creator, team leader, or manager can change this task's status"
+                              : (task.status === 'completed' ? 'Mark as incomplete' : 'Mark as completed')
+                          }
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            cursor: (isCompleted || !canToggle) ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            color: task.status === 'completed' ? 'var(--cw-success)' : 'var(--cw-text-tertiary)',
+                            opacity: (isCompleted || !canToggle) ? 0.35 : 1,
+                          }}
+                        >
+                          <CheckCircle2 size={18} />
+                        </button>
+                      );
+                    })()}
                     <span style={{
                       fontSize: '14px',
                       fontWeight: '600',
@@ -815,7 +1169,7 @@ export const ProjectDetailPage = () => {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="cw-form-grid-2">
             <div>
               <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block', color: 'var(--cw-text-primary)' }}>
                 Status / Stage
@@ -877,6 +1231,394 @@ export const ProjectDetailPage = () => {
             />
           </div>
         </form>
+      </Modal>
+
+      {/* Manage Project Team & Managers Modal */}
+      <Modal
+        isOpen={showManageManagersModal}
+        onClose={() => setShowManageManagersModal(false)}
+        title="Project Team & Leadership"
+        size="md"
+        footer={
+          <Button variant="secondary" onClick={() => setShowManageManagersModal(false)}>
+            Close
+          </Button>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Tab buttons */}
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--cw-border)', gap: '16px' }}>
+            <button
+              type="button"
+              onClick={() => setTeamModalTab('managers')}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '8px 4px',
+                fontSize: '13px',
+                fontWeight: teamModalTab === 'managers' ? '700' : '500',
+                color: teamModalTab === 'managers' ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)',
+                borderBottom: `2px solid ${teamModalTab === 'managers' ? 'var(--cw-primary-purple)' : 'transparent'}`,
+                cursor: 'pointer',
+              }}
+            >
+              Managers ({allProjectManagers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeamModalTab('members')}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '8px 4px',
+                fontSize: '13px',
+                fontWeight: teamModalTab === 'members' ? '700' : '500',
+                color: teamModalTab === 'members' ? 'var(--cw-primary-purple)' : 'var(--cw-text-secondary)',
+                borderBottom: `2px solid ${teamModalTab === 'members' ? 'var(--cw-primary-purple)' : 'transparent'}`,
+                cursor: 'pointer',
+              }}
+            >
+              Team Members ({projectTeamMembers.length})
+            </button>
+          </div>
+
+          {teamModalTab === 'managers' ? (
+            <>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  backgroundColor: 'var(--cw-bg-surface-secondary)',
+                  border: '1px solid var(--cw-border)',
+                  fontSize: '13px',
+                  color: 'var(--cw-text-secondary)',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>Collaborative Projects:</strong> Multiple department managers can oversee and lead this project.
+                The creator manager is anchored as lead and cannot be removed.
+                {rank < 5 && (
+                  <div style={{ marginTop: '4px', color: 'var(--cw-text-tertiary)' }}>
+                    Only the workspace owner or admin can add or remove project managers.
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px', display: 'block', color: 'var(--cw-text-primary)' }}>
+                  Assigned Managers ({allProjectManagers.length})
+                </label>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {allProjectManagers.map((m) => {
+                    const managerId = String(m._id || m);
+                    const isCreatorLead = managerId === projectOwnerId;
+
+                    return (
+                      <div
+                        key={managerId}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 14px',
+                          borderRadius: 'var(--cw-radius-md)',
+                          backgroundColor: 'var(--cw-bg-surface)',
+                          border: '1px solid var(--cw-border)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          {m.avatar ? (
+                            <img
+                              src={m.avatar}
+                              alt={m.name || 'Manager'}
+                              style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '50%',
+                                backgroundColor: 'var(--cw-primary-purple)',
+                                color: '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '12px',
+                                fontWeight: '700',
+                              }}
+                            >
+                              {(m.name || 'M').charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--cw-text-primary)' }}>
+                              {m.name || m.email || 'Manager'}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)' }}>
+                              {m.email}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {isCreatorLead ? (
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                padding: '3px 8px',
+                                borderRadius: 'var(--cw-radius-full)',
+                                backgroundColor: 'rgba(104, 71, 232, 0.12)',
+                                color: 'var(--cw-primary-purple)',
+                                border: '1px solid rgba(104, 71, 232, 0.3)',
+                              }}
+                              title="Creator manager cannot be removed"
+                            >
+                              Creator Lead
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: '600',
+                                padding: '3px 8px',
+                                borderRadius: 'var(--cw-radius-full)',
+                                backgroundColor: 'var(--cw-bg-surface-secondary)',
+                                color: 'var(--cw-text-secondary)',
+                                border: '1px solid var(--cw-border)',
+                              }}
+                            >
+                              Co-Manager
+                            </span>
+                          )}
+
+                          {rank >= 5 && !isCreatorLead && (
+                            <button
+                              type="button"
+                              disabled={isUpdatingManagers}
+                              onClick={() => handleRemoveManager(managerId)}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                color: '#ff6b6b',
+                                cursor: 'pointer',
+                                padding: '4px',
+                                borderRadius: 'var(--cw-radius-sm)',
+                                display: 'flex',
+                                alignItems: 'center',
+                              }}
+                              title="Remove manager from project"
+                            >
+                              <X size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {allProjectManagers.length === 0 && (
+                    <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', padding: '12px 0' }}>
+                      No managers assigned to this project yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {rank >= 5 && (
+                <div style={{ marginTop: '8px', paddingTop: '16px', borderTop: '1px solid var(--cw-border)' }}>
+                  <label style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px', display: 'block', color: 'var(--cw-text-primary)' }}>
+                    Add Collaborative Manager
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      value={selectedManagerToAdd}
+                      onChange={(e) => setSelectedManagerToAdd(e.target.value)}
+                      style={{
+                        flex: 1,
+                        height: '38px',
+                        padding: '0 10px',
+                        borderRadius: 'var(--cw-radius-md)',
+                        border: '1px solid var(--cw-border)',
+                        backgroundColor: 'var(--cw-input-bg)',
+                        color: 'var(--cw-text-primary)',
+                        fontSize: '13px',
+                        outline: 'none',
+                      }}
+                    >
+                      <option value="">Select a Department Manager to add...</option>
+                      {availableManagersToAdd.map((m) => (
+                        <option key={m.user?._id || m._id} value={m.user?._id || m.user}>
+                          {m.user?.name || m.user?.email} ({m.role})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={isUpdatingManagers}
+                      disabled={!selectedManagerToAdd || isUpdatingManagers}
+                      onClick={handleAddManager}
+                      style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <UserPlus size={14} /> Add Manager
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  backgroundColor: 'var(--cw-bg-surface-secondary)',
+                  border: '1px solid var(--cw-border)',
+                  fontSize: '13px',
+                  color: 'var(--cw-text-secondary)',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>Project Team Members:</strong> Members assigned to this project can view project details and collaborate on tasks.
+                Adding or removing members sends notifications automatically.
+              </div>
+
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px', display: 'block', color: 'var(--cw-text-primary)' }}>
+                  Assigned Members ({projectTeamMembers.length})
+                </label>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {projectTeamMembers.map((m) => {
+                    const memberId = String(m._id || m);
+
+                    return (
+                      <div
+                        key={memberId}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 14px',
+                          borderRadius: 'var(--cw-radius-md)',
+                          backgroundColor: 'var(--cw-bg-surface)',
+                          border: '1px solid var(--cw-border)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          {m.avatar ? (
+                            <img
+                              src={m.avatar}
+                              alt={m.name || 'Member'}
+                              style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '50%',
+                                backgroundColor: 'var(--cw-accent-blue)',
+                                color: '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '12px',
+                                fontWeight: '700',
+                              }}
+                            >
+                              {(m.name || 'M').charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--cw-text-primary)' }}>
+                              {m.name || m.email || 'Member'}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)' }}>
+                              {m.email}
+                            </div>
+                          </div>
+                        </div>
+
+                        {canManageTeam && (
+                          <button
+                            type="button"
+                            disabled={isUpdatingMembers}
+                            onClick={() => handleRemoveMember(memberId)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#ff6b6b',
+                              cursor: 'pointer',
+                              padding: '4px',
+                              borderRadius: 'var(--cw-radius-sm)',
+                              display: 'flex',
+                              alignItems: 'center',
+                            }}
+                            title="Remove member from project"
+                          >
+                            <X size={16} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {projectTeamMembers.length === 0 && (
+                    <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)', padding: '12px 0' }}>
+                      No team members assigned to this project yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {canManageTeam && (
+                <div style={{ marginTop: '8px', paddingTop: '16px', borderTop: '1px solid var(--cw-border)' }}>
+                  <label style={{ fontSize: '13px', fontWeight: '700', marginBottom: '8px', display: 'block', color: 'var(--cw-text-primary)' }}>
+                    Add Team Member to Project
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <select
+                      value={selectedMemberToAdd}
+                      onChange={(e) => setSelectedMemberToAdd(e.target.value)}
+                      style={{
+                        flex: 1,
+                        height: '38px',
+                        padding: '0 10px',
+                        borderRadius: 'var(--cw-radius-md)',
+                        border: '1px solid var(--cw-border)',
+                        backgroundColor: 'var(--cw-input-bg)',
+                        color: 'var(--cw-text-primary)',
+                        fontSize: '13px',
+                        outline: 'none',
+                      }}
+                    >
+                      <option value="">Select a team member to add...</option>
+                      {availableMembersToAdd.map((m) => (
+                        <option key={m.user?._id || m._id} value={m.user?._id || m.user}>
+                          {m.user?.name || m.user?.email} ({m.role})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={isUpdatingMembers}
+                      disabled={!selectedMemberToAdd || isUpdatingMembers}
+                      onClick={handleAddMember}
+                      style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <UserPlus size={14} /> Add Member
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </Modal>
     </div>
   );

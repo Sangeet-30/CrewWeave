@@ -8,7 +8,13 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const envDir = path.resolve(currentDirectory, '../server');
-  const env = loadEnv(mode, envDir, 'VITE_');
+  // Load full environment in Node server context to read server ports and proxy targets
+  const serverEnv = loadEnv(mode, envDir, '');
+  // Load exclusively VITE_ prefixed environment variables for frontend client bundle
+  const clientEnv = loadEnv(mode, envDir, 'VITE_');
+
+  const clientPort = Number(serverEnv.CLIENT_PORT) || 5173;
+  const backendPort = Number(serverEnv.PORT) || 5000;
 
   return {
     envDir,
@@ -19,14 +25,14 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: Number(env.CLIENT_PORT) || 5173,
+      port: clientPort,
       proxy: {
         '/api': {
-          target: 'http://localhost:5000',
+          target: `http://localhost:${backendPort}`,
           changeOrigin: true,
         },
         '/socket.io': {
-          target: 'http://localhost:5000',
+          target: `http://localhost:${backendPort}`,
           ws: true,
         },
       },

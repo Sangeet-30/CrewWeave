@@ -13,12 +13,11 @@ import {
   PanelLeft,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { toggleSidebar, toggleMobileSidebar, setSearchModalOpen } from '../../../features/ui/uiSlice';
+import { toggleSidebar, toggleMobileSidebar, setSidebarCollapsed, setSearchModalOpen } from '../../../features/ui/uiSlice';
 import { toggleTheme } from '../../../features/theme/themeSlice';
 import { logoutUser } from '../../../features/auth/authSlice';
 import { useLogoutMutation, useGetNotificationsQuery, useGetMyWorkspacesQuery } from '../../../services/api';
 import { useWorkspaceRole } from '../../../hooks/useWorkspaceRole';
-import { Symbol } from '../../brand/Symbol';
 import Badge from '../../ui/Badge/Badge';
 import styles from './Topbar.module.css';
 
@@ -81,7 +80,7 @@ export const Topbar = () => {
       // Ignore
     } finally {
       dispatch(logoutUser());
-      navigate('/login');
+      navigate('/login', { replace: true, state: null });
     }
   };
 
@@ -94,6 +93,9 @@ export const Topbar = () => {
           className={styles.sidebarToggleBtn}
           onClick={() => {
             if (window.innerWidth <= 900) {
+              if (sidebarCollapsed) {
+                dispatch(setSidebarCollapsed(false));
+              }
               dispatch(toggleMobileSidebar());
             } else {
               dispatch(toggleSidebar());
@@ -145,27 +147,15 @@ export const Topbar = () => {
           )}
         </Link>
 
-        {/* Desktop Theme Toggle */}
+        {/* Theme Toggle (visible on both desktop and mobile) */}
         <button
           type="button"
-          className={`${styles.iconButton} ${styles.desktopThemeToggle}`}
+          className={styles.iconButton}
           onClick={() => dispatch(toggleTheme())}
           title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
           aria-label="Toggle theme"
         >
           {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-
-        {/* Mobile Theme Toggle using the standalone CrewWeave symbol */}
-        <button
-          type="button"
-          className={styles.mobileThemeToggle}
-          onClick={() => dispatch(toggleTheme())}
-          title={`CrewWeave theme toggle: currently ${resolvedTheme} mode. Click to toggle.`}
-          aria-label={`CrewWeave theme toggle: currently ${resolvedTheme} mode`}
-        >
-          <Symbol size={26} />
-          <span className={styles.themeActiveDot} />
         </button>
 
         <div className={styles.actionDivider} />

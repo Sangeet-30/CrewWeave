@@ -103,16 +103,17 @@ export const DashboardPage = () => {
 
     return [...data.statusDistribution]
       .sort((a, b) => {
-        const keyA = (a.status || a.name || '').toLowerCase().replace(/[\s-]+/g, '_');
-        const keyB = (b.status || b.name || '').toLowerCase().replace(/[\s-]+/g, '_');
+        const keyA = String(a.status || a.name || a._id || '').toLowerCase().replace(/[\s-]+/g, '_');
+        const keyB = String(b.status || b.name || b._id || '').toLowerCase().replace(/[\s-]+/g, '_');
         const idxA = CANONICAL_ORDER.indexOf(keyA);
         const idxB = CANONICAL_ORDER.indexOf(keyB);
         return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
       })
       .map((item) => {
-        const rawStatus = (item.status || item.name || '').toLowerCase().replace(/[\s-]+/g, '_');
+        const rawStatus = String(item.status || item.name || item._id || '').toLowerCase().replace(/[\s-]+/g, '_');
         return {
           ...item,
+          value: item.value ?? item.count ?? 0,
           name: getStatusLabel(rawStatus),
           status: rawStatus,
           color: getStatusColor(rawStatus),
@@ -298,9 +299,9 @@ export const DashboardPage = () => {
             <Badge variant="purple"><TrendingUp size={12} style={{ marginRight: '3px' }} /> Live Trend</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 230 }}>
+          <div style={{ width: '100%', minWidth: 0, height: 230 }}>
             {data?.weeklyCompletion?.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={230} minWidth={0}>
                 <LineChart data={data.weeklyCompletion} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <XAxis dataKey="_id" stroke="var(--cw-text-secondary)" fontSize={12} />
                   <YAxis stroke="var(--cw-text-secondary)" fontSize={12} allowDecimals={false} />
@@ -341,10 +342,10 @@ export const DashboardPage = () => {
             <Badge variant="neutral">{summary.totalTasks || 0} Total</Badge>
           </div>
 
-          <div style={{ width: '100%', height: 180, position: 'relative' }}>
+          <div style={{ width: '100%', minWidth: 0, height: 180, position: 'relative' }}>
             {sortedStatusDistribution.length > 0 ? (
               <>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={180} minWidth={0}>
                   <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                     <Pie
                       data={sortedStatusDistribution}
@@ -355,8 +356,8 @@ export const DashboardPage = () => {
                       cx="50%"
                       cy="50%"
                     >
-                      {sortedStatusDistribution.map((entry) => (
-                        <Cell key={`cell-${entry.status}`} fill={entry.color} />
+                      {sortedStatusDistribution.map((entry, idx) => (
+                        <Cell key={`cell-${entry.status || idx}-${idx}`} fill={entry.color} />
                       ))}
                     </Pie>
                     <Tooltip
@@ -394,8 +395,8 @@ export const DashboardPage = () => {
 
           {/* Legend */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', justifyContent: 'center', fontSize: '12px', marginTop: 'auto', paddingTop: '6px' }}>
-            {sortedStatusDistribution.map((s) => (
-              <span key={s.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            {sortedStatusDistribution.map((s, idx) => (
+              <span key={`${s.status || s.name}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: s.color }} />
                 <span style={{ color: 'var(--cw-text-secondary)' }}>{s.name}:</span>
                 <strong style={{ color: 'var(--cw-text-primary)' }}>{s.value}</strong>
@@ -615,9 +616,9 @@ export const DashboardPage = () => {
           </div>
 
           <div className={styles.listGroup}>
-            {(data?.teamWorkload || []).map((m) => (
+            {(data?.teamWorkload || []).map((m, idx) => (
               <div
-                key={m.userId || m.name}
+                key={m.userId || m._id || `${m.name}-${idx}`}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

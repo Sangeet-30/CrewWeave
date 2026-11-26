@@ -195,7 +195,7 @@ export const CreateTaskModal = () => {
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="cw-form-grid-2">
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
               Initial Status
@@ -249,7 +249,7 @@ export const CreateTaskModal = () => {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        <div className="cw-form-grid-2">
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
               Assignee *

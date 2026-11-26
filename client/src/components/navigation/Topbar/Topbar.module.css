@@ -574,14 +574,6 @@
   .userName, .userRoleTag {
     display: none;
   }
-
-  .desktopThemeToggle {
-    display: none;
-  }
-
-  .mobileThemeToggle {
-    display: flex;
-  }
 }
 
 @keyframes fadeIn {

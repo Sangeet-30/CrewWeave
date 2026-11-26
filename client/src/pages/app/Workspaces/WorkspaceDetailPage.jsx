@@ -238,7 +238,7 @@ export const WorkspaceDetailPage = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--cw-border)', gap: '24px' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--cw-border)', gap: '16px', flexWrap: 'wrap' }}>
         {[
           { id: 'overview', label: 'Projects & Stats', icon: FolderKanban },
           { id: 'members', label: `Members (${members.length})`, icon: Users },
@@ -276,7 +276,7 @@ export const WorkspaceDetailPage = () => {
       {/* Tab 1: Overview */}
       {activeTab === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+          <div className="cw-grid-3">
             <div style={{ padding: '20px', borderRadius: 'var(--cw-radius-lg)', background: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)' }}>
               <div style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>Total Projects</div>
               <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px' }}>{projects.length}</div>
@@ -294,7 +294,7 @@ export const WorkspaceDetailPage = () => {
           </div>
 
           <h3 style={{ fontSize: '18px', fontWeight: '700', marginTop: '8px' }}>Workspace Projects</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
             {projects.map((p) => (
               <div
                 key={p._id}

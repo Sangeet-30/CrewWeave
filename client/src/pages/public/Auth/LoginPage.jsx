@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Eye, EyeOff, Lock, Mail, ArrowRight } from 'lucide-react';
 import { setCredentials, setWorkspaces, setCurrentWorkspace } from '../../../features/auth/authSlice';
+import { resetUiOverlays } from '../../../features/ui/uiSlice';
 import { useLoginMutation } from '../../../services/api';
 import Logo from '../../../components/brand/Logo';
 import Input from '../../../components/ui/Input/Input';
@@ -20,8 +21,33 @@ export const LoginPage = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [loadingDemoEmail, setLoadingDemoEmail] = useState('');
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   const [loginMutation, { isLoading }] = useLoginMutation();
+
+  const completeLoginSession = async (res) => {
+    setIsRedirecting(true);
+    dispatch(resetUiOverlays());
+
+    const targetWorkspaceId = res.data.defaultWorkspaceId || res.data.workspaces?.[0]?._id || null;
+    dispatch(setCredentials({
+      user: res.data.user,
+      defaultWorkspaceId: targetWorkspaceId,
+      forceWorkspaceReset: true,
+    }));
+    if (res.data.workspaces) {
+      dispatch(setWorkspaces(res.data.workspaces));
+    }
+    if (targetWorkspaceId) {
+      dispatch(setCurrentWorkspace(targetWorkspaceId));
+    }
+
+    // Pause briefly until auth, active workspace, and reset API state settle before routing
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    const destination = location.state?.returnTo || '/app/dashboard';
+    navigate(destination, { replace: true });
+  };
 
   const handleLogin = async (e) => {
     e?.preventDefault();
@@ -34,21 +60,9 @@ export const LoginPage = () => {
 
     try {
       const res = await loginMutation({ email, password, rememberMe }).unwrap();
-      dispatch(setCredentials({
-        user: res.data.user,
-        accessToken: res.data.accessToken,
-        defaultWorkspaceId: res.data.defaultWorkspaceId,
-      }));
-      if (res.data.workspaces) {
-        dispatch(setWorkspaces(res.data.workspaces));
-      }
-      if (res.data.defaultWorkspaceId) {
-        dispatch(setCurrentWorkspace(res.data.defaultWorkspaceId));
-      }
-
-      const destination = location.state?.returnTo || location.state?.from?.pathname || '/app/dashboard';
-      navigate(destination, { replace: true });
+      await completeLoginSession(res);
     } catch (err) {
+      setIsRedirecting(false);
       setError(err.data?.message || 'Invalid email or password.');
     }
   };
@@ -63,21 +77,9 @@ export const LoginPage = () => {
 
     try {
       const res = await loginMutation({ email: demoEmail, password: 'Password123!', rememberMe: true }).unwrap();
-      dispatch(setCredentials({
-        user: res.data.user,
-        accessToken: res.data.accessToken,
-        defaultWorkspaceId: res.data.defaultWorkspaceId,
-      }));
-      if (res.data.workspaces) {
-        dispatch(setWorkspaces(res.data.workspaces));
-      }
-      if (res.data.defaultWorkspaceId) {
-        dispatch(setCurrentWorkspace(res.data.defaultWorkspaceId));
-      }
-
-      const destination = location.state?.returnTo || location.state?.from?.pathname || '/app/dashboard';
-      navigate(destination, { replace: true });
+      await completeLoginSession(res);
     } catch (err) {
+      setIsRedirecting(false);
       setError(err.data?.message || 'Demo user login failed.');
     } finally {
       setLoadingDemoEmail('');
@@ -146,39 +148,25 @@ export const LoginPage = () => {
             variant="primary"
             size="md"
             fullWidth
-            loading={isLoading}
+            loading={isLoading || isRedirecting}
+            disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
             icon={<ArrowRight size={16} />}
           >
-            Sign In
+            {isRedirecting ? 'Redirecting to Dashboard...' : 'Sign In'}
           </Button>
         </form>
 
         {/* Demo Fast Login Pill Box - All 5 Hierarchy Roles */}
-        <div style={{ backgroundColor: 'var(--cw-bg-surface-secondary)', padding: '14px', borderRadius: 'var(--cw-radius-md)', textAlign: 'center', border: '1px solid var(--cw-border)' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--cw-text-secondary)', textTransform: 'uppercase', marginBottom: '10px', letterSpacing: '0.05em' }}>
+        <div className={styles.demoBox}>
+          <div className={styles.demoTitle}>
             Demo Team Roles & Hierarchy (1-Click Instant Login)
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', justifyContent: 'center' }}>
+          <div className={styles.demoGrid}>
             <button
               type="button"
-              disabled={isLoading || Boolean(loadingDemoEmail)}
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
               onClick={() => handleDemoLogin('alex@crewweave.io')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: loadingDemoEmail ? 'not-allowed' : 'pointer',
-                opacity: loadingDemoEmail && loadingDemoEmail !== 'alex@crewweave.io' ? 0.6 : 1,
-                transition: 'all 0.2s',
-              }}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'alex@crewweave.io' ? styles.demoBtnDimmed : ''}`}
               title="Alex — Owner / Admin (Full workspace administration & governance)"
             >
               👑 {loadingDemoEmail === 'alex@crewweave.io' ? 'Signing in...' : 'Alex (Owner / Admin)'}
@@ -186,24 +174,9 @@ export const LoginPage = () => {
 
             <button
               type="button"
-              disabled={isLoading || Boolean(loadingDemoEmail)}
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
               onClick={() => handleDemoLogin('sarah@crewweave.io')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: loadingDemoEmail ? 'not-allowed' : 'pointer',
-                opacity: loadingDemoEmail && loadingDemoEmail !== 'sarah@crewweave.io' ? 0.6 : 1,
-                transition: 'all 0.2s',
-              }}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'sarah@crewweave.io' ? styles.demoBtnDimmed : ''}`}
               title="Sarah — Manager (Project planning & team coordination)"
             >
               🛡️ {loadingDemoEmail === 'sarah@crewweave.io' ? 'Signing in...' : 'Sarah (Manager)'}
@@ -211,24 +184,19 @@ export const LoginPage = () => {
 
             <button
               type="button"
-              disabled={isLoading || Boolean(loadingDemoEmail)}
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
+              onClick={() => handleDemoLogin('jordan@crewweave.io')}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'jordan@crewweave.io' ? styles.demoBtnDimmed : ''}`}
+              title="Jordan — Manager (Engineering management & QA program lead)"
+            >
+              🛡️ {loadingDemoEmail === 'jordan@crewweave.io' ? 'Signing in...' : 'Jordan (Manager)'}
+            </button>
+
+            <button
+              type="button"
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
               onClick={() => handleDemoLogin('marcus@crewweave.io')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: loadingDemoEmail ? 'not-allowed' : 'pointer',
-                opacity: loadingDemoEmail && loadingDemoEmail !== 'marcus@crewweave.io' ? 0.6 : 1,
-                transition: 'all 0.2s',
-              }}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'marcus@crewweave.io' ? styles.demoBtnDimmed : ''}`}
               title="Marcus — Team-leader (Sprint task assignments & dependencies)"
             >
               ⚡ {loadingDemoEmail === 'marcus@crewweave.io' ? 'Signing in...' : 'Marcus (Team-leader)'}
@@ -236,24 +204,9 @@ export const LoginPage = () => {
 
             <button
               type="button"
-              disabled={isLoading || Boolean(loadingDemoEmail)}
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
               onClick={() => handleDemoLogin('elena@crewweave.io')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: loadingDemoEmail ? 'not-allowed' : 'pointer',
-                opacity: loadingDemoEmail && loadingDemoEmail !== 'elena@crewweave.io' ? 0.6 : 1,
-                transition: 'all 0.2s',
-              }}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'elena@crewweave.io' ? styles.demoBtnDimmed : ''}`}
               title="Elena — Member (Task execution & workflow updates)"
             >
               🎨 {loadingDemoEmail === 'elena@crewweave.io' ? 'Signing in...' : 'Elena (Member)'}
@@ -261,24 +214,9 @@ export const LoginPage = () => {
 
             <button
               type="button"
-              disabled={isLoading || Boolean(loadingDemoEmail)}
+              disabled={isLoading || isRedirecting || Boolean(loadingDemoEmail)}
               onClick={() => handleDemoLogin('david@crewweave.io')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--cw-border)',
-                backgroundColor: 'var(--cw-bg-surface)',
-                color: 'var(--cw-text-primary)',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: loadingDemoEmail ? 'not-allowed' : 'pointer',
-                opacity: loadingDemoEmail && loadingDemoEmail !== 'david@crewweave.io' ? 0.6 : 1,
-                transition: 'all 0.2s',
-              }}
+              className={`${styles.demoBtn} ${loadingDemoEmail && loadingDemoEmail !== 'david@crewweave.io' ? styles.demoBtnDimmed : ''}`}
               title="David — Viewer (Read-only observation across boards & analytics)"
             >
               👁️ {loadingDemoEmail === 'david@crewweave.io' ? 'Signing in...' : 'David (Viewer)'}

@@ -19,6 +19,9 @@ import {
   Shield,
   FolderKanban,
   Info,
+  UserCheck,
+  UserX,
+  UserMinus,
 } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
@@ -26,6 +29,7 @@ import {
   useMarkNotificationAsReadMutation,
   useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
+  useDeleteAllNotificationsMutation,
   useGetReceivedInvitationsQuery,
   useAcceptInvitationByIdMutation,
   useRejectInvitationByIdMutation,
@@ -45,6 +49,8 @@ const getNotifVisuals = (type, isRead) => {
       return { icon: CheckCircle2, colorClass: styles.iconBadge_purple, label: 'Task Assigned' };
     case 'task_reassigned':
       return { icon: ArrowRightLeft, colorClass: styles.iconBadge_purple, label: 'Task Reassigned' };
+    case 'task_deleted':
+      return { icon: Trash2, colorClass: styles.iconBadge_red, label: 'Task Deleted' };
     case 'task_status_changed':
       return { icon: ArrowRight, colorClass: styles.iconBadge_purple, label: 'Status Changed' };
     case 'task_deadline_approaching':
@@ -63,6 +69,16 @@ const getNotifVisuals = (type, isRead) => {
       return { icon: Shield, colorClass: styles.iconBadge_purple, label: 'Role Updated' };
     case 'project_created':
       return { icon: FolderKanban, colorClass: styles.iconBadge_purple, label: 'Project Created' };
+    case 'project_deleted':
+      return { icon: Trash2, colorClass: styles.iconBadge_red, label: 'Project Deleted' };
+    case 'project_manager_added':
+      return { icon: UserCheck, colorClass: styles.iconBadge_purple, label: 'Manager Added' };
+    case 'project_manager_removed':
+      return { icon: UserX, colorClass: styles.iconBadge_amber, label: 'Manager Removed' };
+    case 'project_member_added':
+      return { icon: Users, colorClass: styles.iconBadge_blue, label: 'Added to Project' };
+    case 'project_member_removed':
+      return { icon: UserMinus, colorClass: styles.iconBadge_red, label: 'Removed from Project' };
     default:
       return { icon: Bell, colorClass: isRead ? styles.iconBadge_gray : styles.iconBadge_purple, label: 'Notification' };
   }
@@ -97,7 +113,9 @@ export const NotificationsPage = () => {
     workspaceId: workspaceFilter === 'current' ? currentWorkspaceId : 'all',
   });
 
-  const { data: invitationsData } = useGetReceivedInvitationsQuery();
+  const { data: invitationsData } = useGetReceivedInvitationsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const receivedInvitations = invitationsData?.data || [];
 
   const { data: workspacesData } = useGetMyWorkspacesQuery();
@@ -106,6 +124,7 @@ export const NotificationsPage = () => {
   const [markRead] = useMarkNotificationAsReadMutation();
   const [markAllRead, { isLoading: isMarkingAll }] = useMarkAllNotificationsAsReadMutation();
   const [deleteNotif] = useDeleteNotificationMutation();
+  const [deleteAllNotifs, { isLoading: isDeletingAll }] = useDeleteAllNotificationsMutation();
   const [acceptInvitation] = useAcceptInvitationByIdMutation();
   const [rejectInvitation] = useRejectInvitationByIdMutation();
 
@@ -118,9 +137,14 @@ export const NotificationsPage = () => {
       await markRead(notif._id);
     }
 
-    // Switch workspace if notification is from another workspace
+    // Switch workspace if notification is from another workspace (only when not an unaccepted invitation)
     const notifWsId = notif.workspace?._id || notif.workspace;
-    if (notifWsId && notifWsId !== currentWorkspaceId) {
+    const isWorkspaceMember = myWorkspaces.some((w) => String(w._id) === String(notifWsId));
+    if (
+      notifWsId &&
+      String(notifWsId) !== String(currentWorkspaceId) &&
+      (notif.type !== 'workspace_invitation' || isWorkspaceMember)
+    ) {
       dispatch(setCurrentWorkspace(notifWsId));
     }
 
@@ -129,7 +153,7 @@ export const NotificationsPage = () => {
       if (taskId) {
         dispatch(openTaskDrawer(taskId));
       }
-    } else if (notif.relatedEntity?.projectId) {
+    } else if (notif.type !== 'project_deleted' && notif.relatedEntity?.projectId) {
       const projId = notif.relatedEntity.projectId._id || notif.relatedEntity.projectId;
       if (projId) {
         navigate(`/app/projects/${projId}`);
@@ -196,6 +220,16 @@ export const NotificationsPage = () => {
     }
   };
 
+  const handleDeleteAll = async () => {
+    try {
+      const scopeId = workspaceFilter === 'all' ? 'all' : currentWorkspaceId;
+      await deleteAllNotifs({ workspaceId: scopeId }).unwrap();
+      dispatch(addToast({ type: 'success', message: 'All notifications deleted' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to delete notifications' }));
+    }
+  };
+
   return (
     <div className={styles.notificationsContainer}>
       {/* Header */}
@@ -222,6 +256,19 @@ export const NotificationsPage = () => {
               onClick={() => handleMarkAll(workspaceFilter === 'all' ? 'all' : 'current')}
             >
               Mark {workspaceFilter === 'all' ? 'All Workspaces' : 'This Workspace'} as Read
+            </Button>
+          )}
+
+          {notifications.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<Trash2 size={15} />}
+              loading={isDeletingAll}
+              onClick={handleDeleteAll}
+              style={{ color: 'var(--cw-danger)', borderColor: 'rgba(239, 68, 68, 0.35)' }}
+            >
+              Delete All
             </Button>
           )}
         </div>
@@ -311,16 +358,50 @@ export const NotificationsPage = () => {
         <div className={styles.notifList}>
           {notifications.map((notif) => {
             const isInvite = notif.type === 'workspace_invitation';
-            const notifInvId = notif.relatedEntity?.invitationId?._id || notif.relatedEntity?.invitationId;
-            const pendingInvite = receivedInvitations?.find(
-              (inv) => inv._id === notifInvId || inv.workspace?._id === (notif.workspace?._id || notif.workspace)
+            const populatedInv =
+              notif.relatedEntity?.invitationId &&
+              typeof notif.relatedEntity.invitationId === 'object'
+                ? notif.relatedEntity.invitationId
+                : null;
+            const notifInvId = populatedInv?._id || notif.relatedEntity?.invitationId;
+            const notifWsId = notif.workspace?._id || notif.workspace;
+            const matchedPendingInvite = receivedInvitations?.find(
+              (inv) =>
+                (notifInvId && String(inv._id) === String(notifInvId)) ||
+                (notifWsId && String(inv.workspace?._id || inv.workspace) === String(notifWsId))
             );
+            const isPopulatedPending =
+              Boolean(populatedInv?._id) &&
+              populatedInv.status === 'pending' &&
+              (!populatedInv.expiresAt || new Date(populatedInv.expiresAt) > new Date());
+            const pendingInvite =
+              matchedPendingInvite ||
+              (isPopulatedPending
+                ? {
+                    _id: populatedInv._id,
+                    workspace: populatedInv.workspace || notif.workspace,
+                    role: populatedInv.role,
+                    status: populatedInv.status,
+                    expiresAt: populatedInv.expiresAt,
+                  }
+                : null);
             const wsTarget = pendingInvite?.workspace || notif.workspace;
             const wsId = wsTarget?._id || wsTarget;
             const wsObj = typeof wsTarget === 'object' ? wsTarget : myWorkspaces.find((w) => String(w._id) === String(wsId));
             const wsName = wsObj?.name || (typeof wsTarget === 'string' ? 'Workspace' : '');
             const isAlreadyMember = myWorkspaces.some((w) => String(w._id) === String(wsId));
-            const invRole = pendingInvite?.role || notif.relatedEntity?.invitationId?.role || 'Member';
+            const invRole = pendingInvite?.role || populatedInv?.role || 'Member';
+            const invStatus = populatedInv?.status;
+            const invStatusLabel =
+              invStatus === 'rejected'
+                ? 'Invitation Declined'
+                : invStatus === 'revoked'
+                ? 'Invitation Revoked'
+                : invStatus === 'expired'
+                ? 'Invitation Expired'
+                : invStatus === 'accepted'
+                ? 'Invitation Accepted'
+                : 'Handled';
 
             const visuals = getNotifVisuals(notif.type, notif.isRead);
             const IconComponent = visuals.icon;
@@ -381,28 +462,7 @@ export const NotificationsPage = () => {
                             </div>
                           </div>
 
-                          {pendingInvite ? (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                icon={<Check size={14} />}
-                                loading={actionLoading === pendingInvite._id}
-                                onClick={(e) => handleAcceptInvite(e, pendingInvite._id, wsId, wsName)}
-                              >
-                                Join Workspace
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                icon={<X size={14} />}
-                                loading={actionLoading === pendingInvite._id}
-                                onClick={(e) => handleRejectInvite(e, pendingInvite._id, wsName)}
-                              >
-                                Decline
-                              </Button>
-                            </div>
-                          ) : isAlreadyMember ? (
+                          {isAlreadyMember ? (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
                               <Badge variant="completed" withDot>Joined Workspace</Badge>
                               <Button
@@ -417,9 +477,30 @@ export const NotificationsPage = () => {
                                 Go to Workspace
                               </Button>
                             </div>
+                          ) : pendingInvite ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                icon={<Check size={14} />}
+                                loading={actionLoading === pendingInvite._id}
+                                onClick={(e) => handleAcceptInvite(e, pendingInvite._id, wsId, wsName)}
+                              >
+                                Accept
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                icon={<X size={14} />}
+                                loading={actionLoading === pendingInvite._id}
+                                onClick={(e) => handleRejectInvite(e, pendingInvite._id, wsName)}
+                              >
+                                Decline
+                              </Button>
+                            </div>
                           ) : (
-                            <Badge variant={notif.relatedEntity?.invitationId?.status === 'rejected' ? 'red' : 'gray'}>
-                              {notif.relatedEntity?.invitationId?.status === 'rejected' ? 'Invitation Declined' : 'Handled'}
+                            <Badge variant={invStatus === 'rejected' ? 'red' : 'gray'}>
+                              {invStatusLabel}
                             </Badge>
                           )}
                         </div>

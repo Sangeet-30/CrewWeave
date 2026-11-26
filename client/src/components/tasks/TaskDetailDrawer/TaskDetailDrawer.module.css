@@ -107,11 +107,13 @@
   border: 1px solid var(--cw-border);
   color: var(--cw-text-primary);
   padding: 6px 10px;
+  height: 38px;
   border-radius: var(--cw-radius-md);
   font-size: 13px;
   font-weight: 500;
   outline: none;
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 .section {

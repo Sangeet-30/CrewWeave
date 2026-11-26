@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Upload, Trash2, Image as ImageIcon } from 'lucide-react';
 import { closeModal, addToast } from '../../../features/ui/uiSlice';
-import { useCreateProjectMutation } from '../../../services/api';
+import { useCreateProjectMutation, useGetMembersQuery, useUploadFileMutation } from '../../../services/api';
 import useWorkspaceRole from '../../../hooks/useWorkspaceRole';
 import { processImageFile } from '../../../utils/imageUtils';
 import { getTodayDateString } from '../../../utils';
@@ -14,14 +14,24 @@ export const CreateProjectModal = () => {
   const dispatch = useDispatch();
   const activeModal = useSelector((state) => state.ui.activeModal);
   const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
-  const { canCreateProject } = useWorkspaceRole();
+  const { canCreateProject, isOwnerOrAdmin } = useWorkspaceRole();
 
   const isOpen = activeModal === 'createProject' && canCreateProject;
 
   const [createProjectMutation, { isLoading }] = useCreateProjectMutation();
+  const [uploadFileMutation, { isLoading: isUploadingCover }] = useUploadFileMutation();
+  const { data: membersData } = useGetMembersQuery(currentWorkspaceId, {
+    skip: !isOpen || !currentWorkspaceId,
+  });
+
+  const managerCandidates = (membersData?.data || []).filter(
+    (m) => m.role === 'Manager'
+  );
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [manager, setManager] = useState('');
+  const [selectedMembers, setSelectedMembers] = useState([]);
   const [status, setStatus] = useState('in_progress');
   const [priority, setPriority] = useState('medium');
   const [coverImage, setCoverImage] = useState('');
@@ -33,13 +43,22 @@ export const CreateProjectModal = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await processImageFile(file, { maxWidth: 1000, maxHeight: 560, quality: 0.88 });
-      setCoverImage(dataUrl);
-      dispatch(addToast({ type: 'info', message: 'Cover image selected.' }));
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'cover');
+      if (currentWorkspaceId) {
+        formData.append('workspaceId', currentWorkspaceId);
+      }
+      const uploadRes = await uploadFileMutation(formData).unwrap();
+      if (uploadRes?.data?.url) {
+        setCoverImage(uploadRes.data.url);
+        dispatch(addToast({ type: 'success', message: 'Cover image uploaded to Cloudinary!' }));
+      }
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.message || 'Failed to process image' }));
+      dispatch(addToast({ type: 'error', message: err.data?.message || err.message || 'Failed to upload cover image' }));
+    } finally {
+      e.target.value = '';
     }
-    e.target.value = '';
   };
 
   const handleRemoveCover = () => {
@@ -67,6 +86,8 @@ export const CreateProjectModal = () => {
         workspaceId: currentWorkspaceId,
         name: name.trim(),
         description: description.trim(),
+        manager: manager || undefined,
+        members: selectedMembers,
         status,
         priority,
         coverImage: coverImage.trim() || undefined,
@@ -74,6 +95,12 @@ export const CreateProjectModal = () => {
       }).unwrap();
 
       dispatch(addToast({ type: 'success', message: 'Project created successfully!' }));
+      setName('');
+      setDescription('');
+      setManager('');
+      setSelectedMembers([]);
+      setCoverImage('');
+      setDueDate('');
       dispatch(closeModal());
     } catch (err) {
       setError(err.data?.message || 'Failed to create project');
@@ -136,7 +163,130 @@ export const CreateProjectModal = () => {
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+        {isOwnerOrAdmin && (
+          <div>
+            <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
+              Assign to Department Manager (Optional)
+            </label>
+            <select
+              value={manager}
+              onChange={(e) => setManager(e.target.value)}
+              style={{
+                width: '100%',
+                height: '40px',
+                padding: '0 12px',
+                borderRadius: 'var(--cw-radius-md)',
+                border: '1px solid var(--cw-border)',
+                backgroundColor: 'var(--cw-input-bg)',
+                color: 'var(--cw-text-primary)',
+                fontSize: '14px',
+                outline: 'none',
+              }}
+            >
+              <option value="">No designated manager (Owner managed)</option>
+              {managerCandidates.map((m) => (
+                <option key={m.user?._id || m._id} value={m.user?._id || m.user}>
+                  {m.user?.name || m.user?.email} (Manager)
+                </option>
+              ))}
+            </select>
+            <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '4px', display: 'block' }}>
+              Designates a Department Manager to lead and oversee this project.
+            </span>
+          </div>
+        )}
+
+        {/* Assign Team Members (optional) */}
+        <div>
+          <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
+            Assign Team Members (optional)
+          </label>
+          <select
+            value=""
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val && !selectedMembers.includes(val)) {
+                setSelectedMembers([...selectedMembers, val]);
+              }
+            }}
+            style={{
+              width: '100%',
+              height: '40px',
+              padding: '0 12px',
+              borderRadius: 'var(--cw-radius-md)',
+              border: '1px solid var(--cw-border)',
+              backgroundColor: 'var(--cw-input-bg)',
+              color: 'var(--cw-text-primary)',
+              fontSize: '14px',
+              outline: 'none',
+            }}
+          >
+            <option value="">Select team members to add...</option>
+            {(membersData?.data || [])
+              .filter((m) => {
+                const uid = String(m.user?._id || m.user);
+                const isDeletedOrInactive = m.user?.isDeleted || m.user?.isActive === false;
+                return (
+                  m.role !== 'Owner' &&
+                  !isDeletedOrInactive &&
+                  uid !== String(manager) &&
+                  !selectedMembers.includes(uid)
+                );
+              })
+              .map((m) => (
+                <option key={m.user?._id || m._id} value={m.user?._id || m.user}>
+                  {m.user?.name || m.user?.email} ({m.role})
+                </option>
+              ))}
+          </select>
+
+          {selectedMembers.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+              {selectedMembers.map((memberId) => {
+                const memberObj = (membersData?.data || []).find(
+                  (m) => String(m.user?._id || m.user) === memberId
+                );
+                return (
+                  <span
+                    key={memberId}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '3px 8px',
+                      borderRadius: 'var(--cw-radius-md)',
+                      backgroundColor: 'var(--cw-bg-surface-secondary)',
+                      border: '1px solid var(--cw-border)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    {memberObj?.user?.name || memberObj?.user?.email || 'Member'}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMembers(selectedMembers.filter((id) => id !== memberId))}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--cw-text-tertiary)',
+                        padding: '0 2px',
+                        display: 'flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '4px', display: 'block' }}>
+            Selected members will be automatically notified and granted access to this project.
+          </span>
+        </div>
+
+        <div className="cw-form-grid-2">
           <div>
             <label style={{ fontSize: '13px', fontWeight: '600', marginBottom: '6px', display: 'block' }}>
               Initial Status

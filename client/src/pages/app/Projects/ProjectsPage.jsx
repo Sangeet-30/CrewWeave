@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   RotateCcw,
   AlertTriangle,
+  UserCheck,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useGetProjectsQuery, useUpdateProjectMutation } from '../../../services/api';
@@ -201,7 +202,7 @@ export const ProjectsPage = () => {
           ))}
         </div>
 
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%', maxWidth: '240px', flex: '1 1 180px' }}>
           <Search size={14} style={{ position: 'absolute', left: '10px', color: 'var(--cw-text-tertiary)' }} />
           <input
             type="text"
@@ -218,7 +219,7 @@ export const ProjectsPage = () => {
               color: 'var(--cw-text-primary)',
               fontSize: '13px',
               outline: 'none',
-              width: '200px',
+              width: '100%',
             }}
           />
         </div>
@@ -226,7 +227,7 @@ export const ProjectsPage = () => {
 
       {/* Projects Grid / List */}
       {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
           <Skeleton height="240px" />
           <Skeleton height="240px" />
           <Skeleton height="240px" />
@@ -240,7 +241,7 @@ export const ProjectsPage = () => {
           onAction={canCreateProject ? () => dispatch(openModal({ modal: 'createProject' })) : undefined}
         />
       ) : viewMode === 'grid' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
           {projects.map((p) => {
             const coverUrl = p.coverImage || DEFAULT_PROJECT_COVER;
             const isOverdue = isProjectOverdue(p);

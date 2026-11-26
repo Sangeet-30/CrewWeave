@@ -7,6 +7,11 @@ import Task from '../models/Task.js';
 import { logActivity } from '../services/activityService.js';
 import { createNotification } from '../services/notificationService.js';
 import { hashToken } from '../utils/jwt.js';
+import {
+  broadcastProjectListUpdate,
+  revokeUserWorkspaceSocketAccess,
+  syncUserWorkspaceProjectRooms,
+} from '../sockets/socketHandler.js';
 
 export const getMembers = async (req, res, next) => {
   try {
@@ -223,6 +228,13 @@ export const updateMemberRole = async (req, res, next) => {
     targetMember.role = role;
     await targetMember.save();
 
+    await syncUserWorkspaceProjectRooms(targetMember.user._id, workspaceId, targetMember);
+
+    broadcastProjectListUpdate([targetMember.user._id], {
+      workspaceId,
+      action: 'role_changed',
+    });
+
     await logActivity({
       workspace: workspaceId,
       actor: req.user._id,
@@ -301,11 +313,19 @@ export const removeMember = async (req, res, next) => {
 
     await WorkspaceMember.deleteOne({ _id: memberId });
 
-    // Unassign tasks assigned to removed member
+    // Unassign tasks assigned to removed member and strip removed user from workspace projects
     await Task.updateMany(
       { workspace: workspaceId, assignee: targetMember.user._id },
       { $unset: { assignee: '' } }
     );
+
+    // Immediately evict removed user's sockets from workspace and project rooms
+    await revokeUserWorkspaceSocketAccess(targetMember.user._id, workspaceId);
+
+    broadcastProjectListUpdate([targetMember.user._id], {
+      workspaceId,
+      action: 'workspace_membership_removed',
+    });
 
     await logActivity({
       workspace: workspaceId,

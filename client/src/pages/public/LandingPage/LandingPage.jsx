@@ -79,19 +79,19 @@ export const LandingPage = () => {
           </div>
           <div className={styles.mockupBody}>
             {/* Dashboard top bar mockup */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--cw-border-subtle)', paddingBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--cw-border-subtle)', paddingBottom: '16px' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: '800' }}>CrewWeave Web Platform</h3>
                 <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>CrewWeave HQ • 6 active tasks</span>
               </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <Badge variant="in_progress">In Progress</Badge>
                 <Badge variant="completed">29% Completion</Badge>
               </div>
             </div>
 
             {/* Micro Kanban columns mockup */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+            <div className="cw-grid-4" style={{ gap: '12px' }}>
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--cw-bg-surface-secondary)' }}>
                 <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '8px', color: 'var(--cw-text-secondary)' }}>TO DO (2)</div>
                 <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: 'var(--cw-card-bg)', border: '1px solid var(--cw-border)', fontSize: '13px', fontWeight: '600' }}>
@@ -258,7 +258,7 @@ export const LandingPage = () => {
 
       {/* 5. Team Collaboration & Analytics */}
       <section id="collaboration" className={styles.section}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '48px', alignItems: 'center' }}>
+        <div className="cw-grid-2-lg" style={{ gap: '36px', alignItems: 'center' }}>
           <div>
             <span className={styles.sectionPill}>Collaboration</span>
             <h2 className={styles.sectionTitle}>Collaborate in context, without the noise.</h2>

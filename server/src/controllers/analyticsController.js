@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import Task, { TASK_STATUS } from '../models/Task.js';
 import Project from '../models/Project.js';
-import WorkspaceMember from '../models/WorkspaceMember.js';
+import WorkspaceMember, { ROLE_RANKS } from '../models/WorkspaceMember.js';
 import ActivityLog from '../models/ActivityLog.js';
+import { getAccessibleProjectIds, checkProjectAccess } from '../utils/projectAuth.js';
 
 const STATUS_LABELS = {
   todo: 'To Do',
@@ -14,6 +15,8 @@ const STATUS_LABELS = {
 const formatStatusLabel = (status) =>
   STATUS_LABELS[status] || (status ? String(status).replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()) : 'Unknown');
 
+export { getAccessibleProjectIds };
+
 export const getDashboardMetrics = async (req, res, next) => {
   try {
     const { workspaceId } = req.query;
@@ -24,6 +27,26 @@ export const getDashboardMetrics = async (req, res, next) => {
 
     const wsObjectId = new mongoose.Types.ObjectId(workspaceId);
     const now = new Date();
+
+    // Determine user rank in workspace
+    let userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+    if (!req.membership) {
+      const membership = await WorkspaceMember.findOne({
+        workspace: wsObjectId,
+        user: req.user._id,
+      });
+      if (membership?.role) {
+        userRank = ROLE_RANKS[membership.role] || 2;
+      }
+    }
+
+    const accessibleProjectIds = await getAccessibleProjectIds(wsObjectId, req.user._id, userRank);
+    const projectTaskMatch = accessibleProjectIds !== null
+      ? { project: { $in: accessibleProjectIds } }
+      : {};
+    const projectDocMatch = accessibleProjectIds !== null
+      ? { _id: { $in: accessibleProjectIds } }
+      : {};
 
     const [
       totalProjects,
@@ -41,22 +64,23 @@ export const getDashboardMetrics = async (req, res, next) => {
       weeklyCompletion,
     ] = await Promise.all([
       // Total Projects
-      Project.countDocuments({ workspace: wsObjectId, isArchived: false }),
+      Project.countDocuments({ workspace: wsObjectId, isArchived: false, ...projectDocMatch }),
 
       // Active Projects
-      Project.countDocuments({ workspace: wsObjectId, isArchived: false, status: 'in_progress' }),
+      Project.countDocuments({ workspace: wsObjectId, isArchived: false, status: 'in_progress', ...projectDocMatch }),
 
       // Total Tasks
-      Task.countDocuments({ workspace: wsObjectId }),
+      Task.countDocuments({ workspace: wsObjectId, ...projectTaskMatch }),
 
       // Completed Tasks
-      Task.countDocuments({ workspace: wsObjectId, status: TASK_STATUS.COMPLETED }),
+      Task.countDocuments({ workspace: wsObjectId, status: TASK_STATUS.COMPLETED, ...projectTaskMatch }),
 
       // Overdue Tasks (dueDate < now and not completed)
       Task.countDocuments({
         workspace: wsObjectId,
         status: { $ne: TASK_STATUS.COMPLETED },
         dueDate: { $lt: now },
+        ...projectTaskMatch,
       }),
 
       // My Assigned Tasks
@@ -64,17 +88,18 @@ export const getDashboardMetrics = async (req, res, next) => {
         workspace: wsObjectId,
         assignee: req.user._id,
         status: { $ne: TASK_STATUS.COMPLETED },
+        ...projectTaskMatch,
       }),
 
       // Task Status Distribution
       Task.aggregate([
-        { $match: { workspace: wsObjectId } },
+        { $match: { workspace: wsObjectId, ...projectTaskMatch } },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
 
       // Task Priority Distribution
       Task.aggregate([
-        { $match: { workspace: wsObjectId } },
+        { $match: { workspace: wsObjectId, ...projectTaskMatch } },
         { $group: { _id: '$priority', count: { $sum: 1 } } },
       ]),
 
@@ -83,6 +108,7 @@ export const getDashboardMetrics = async (req, res, next) => {
         workspace: wsObjectId,
         status: { $ne: TASK_STATUS.COMPLETED },
         dueDate: { $gte: now },
+        ...projectTaskMatch,
       })
         .populate('project', 'name')
         .populate('assignee', 'name avatar')
@@ -90,20 +116,32 @@ export const getDashboardMetrics = async (req, res, next) => {
         .limit(6),
 
       // Recent Activity
-      ActivityLog.find({ workspace: wsObjectId })
+      ActivityLog.find({
+        workspace: wsObjectId,
+        ...(accessibleProjectIds !== null
+          ? {
+              $or: [
+                { project: { $in: accessibleProjectIds } },
+                { actor: req.user._id },
+                { project: null },
+                { project: { $exists: false } },
+              ],
+            }
+          : {}),
+      })
         .populate('actor', 'name avatar email')
         .populate('project', 'name')
         .sort({ createdAt: -1 })
         .limit(10),
 
       // Project Progress
-      Project.find({ workspace: wsObjectId, isArchived: false })
+      Project.find({ workspace: wsObjectId, isArchived: false, ...projectDocMatch })
         .limit(6)
         .lean(),
 
       // Team Workload
       Task.aggregate([
-        { $match: { workspace: wsObjectId, assignee: { $ne: null } } },
+        { $match: { workspace: wsObjectId, assignee: { $ne: null }, ...projectTaskMatch } },
         {
           $group: {
             _id: '$assignee',
@@ -170,6 +208,7 @@ export const getDashboardMetrics = async (req, res, next) => {
             workspace: wsObjectId,
             completedAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
             status: TASK_STATUS.COMPLETED,
+            ...projectTaskMatch,
           },
         },
         {
@@ -241,6 +280,26 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
     const wsObjectId = new mongoose.Types.ObjectId(workspaceId);
     const now = new Date();
 
+    // Determine user rank in workspace
+    let userRank = req.membership?.role ? (ROLE_RANKS[req.membership.role] || 2) : 2;
+    if (!req.membership) {
+      const membership = await WorkspaceMember.findOne({
+        workspace: wsObjectId,
+        user: req.user._id,
+      });
+      if (membership?.role) {
+        userRank = ROLE_RANKS[membership.role] || 2;
+      }
+    }
+
+    const accessibleProjectIds = await getAccessibleProjectIds(wsObjectId, req.user._id, userRank);
+    const projectTaskMatch = accessibleProjectIds !== null
+      ? { project: { $in: accessibleProjectIds } }
+      : {};
+    const projectDocMatch = accessibleProjectIds !== null
+      ? { _id: { $in: accessibleProjectIds } }
+      : {};
+
     const [
       totalTasks,
       completedTasks,
@@ -252,27 +311,28 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
       projectsSummary,
       monthlyProductivity,
     ] = await Promise.all([
-      Task.countDocuments({ workspace: wsObjectId }),
-      Task.countDocuments({ workspace: wsObjectId, status: TASK_STATUS.COMPLETED }),
-      Task.countDocuments({ workspace: wsObjectId, status: { $ne: TASK_STATUS.COMPLETED } }),
+      Task.countDocuments({ workspace: wsObjectId, ...projectTaskMatch }),
+      Task.countDocuments({ workspace: wsObjectId, status: TASK_STATUS.COMPLETED, ...projectTaskMatch }),
+      Task.countDocuments({ workspace: wsObjectId, status: { $ne: TASK_STATUS.COMPLETED }, ...projectTaskMatch }),
       Task.countDocuments({
         workspace: wsObjectId,
         status: { $ne: TASK_STATUS.COMPLETED },
         dueDate: { $lt: now },
+        ...projectTaskMatch,
       }),
 
       Task.aggregate([
-        { $match: { workspace: wsObjectId } },
+        { $match: { workspace: wsObjectId, ...projectTaskMatch } },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
 
       Task.aggregate([
-        { $match: { workspace: wsObjectId } },
+        { $match: { workspace: wsObjectId, ...projectTaskMatch } },
         { $group: { _id: '$priority', count: { $sum: 1 } } },
       ]),
 
       Task.aggregate([
-        { $match: { workspace: wsObjectId, assignee: { $ne: null } } },
+        { $match: { workspace: wsObjectId, assignee: { $ne: null }, ...projectTaskMatch } },
         {
           $group: {
             _id: '$assignee',
@@ -332,7 +392,7 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
         },
       ]),
 
-      Project.find({ workspace: wsObjectId, isArchived: false }).lean(),
+      Project.find({ workspace: wsObjectId, isArchived: false, ...projectDocMatch }).lean(),
 
       // Monthly productivity (tasks created vs completed per month over last 6 months)
       Task.aggregate([
@@ -340,6 +400,7 @@ export const getWorkspaceAnalytics = async (req, res, next) => {
           $match: {
             workspace: wsObjectId,
             createdAt: { $gte: new Date(Date.now() - 180 * 24 * 60 * 60 * 1000) },
+            ...projectTaskMatch,
           },
         },
         {
@@ -409,6 +470,17 @@ export const getProjectAnalytics = async (req, res, next) => {
     const { projectId } = req.params;
     const projObjectId = new mongoose.Types.ObjectId(projectId);
     const now = new Date();
+
+    const access = await checkProjectAccess(projObjectId, req.user._id, req.membership);
+    if (!access.found) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
+    }
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to this project analytics.',
+      });
+    }
 
     const [
       totalTasks,

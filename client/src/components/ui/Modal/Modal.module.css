@@ -87,3 +87,31 @@
   from { transform: translateY(16px) scale(0.98); opacity: 0; }
   to { transform: translateY(0) scale(1); opacity: 1; }
 }
+
+@media (max-width: 540px) {
+  .overlay {
+    padding: 12px;
+  }
+
+  .modal {
+    max-height: 94dvh;
+    border-radius: var(--cw-radius-lg);
+  }
+
+  .header {
+    padding: 14px 16px;
+  }
+
+  .title {
+    font-size: 16px;
+  }
+
+  .body {
+    padding: 16px;
+  }
+
+  .footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+}

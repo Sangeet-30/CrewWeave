@@ -9,6 +9,7 @@ import Badge from '../components/ui/Badge/Badge';
 import Input from '../components/ui/Input/Input';
 import LoginPage from '../pages/public/Auth/LoginPage';
 import RegisterPage from '../pages/public/Auth/RegisterPage';
+import OnboardingPage from '../pages/public/Onboarding/OnboardingPage';
 import NotFoundPage from '../pages/public/NotFound/NotFoundPage';
 import Footer from '../components/navigation/Footer/Footer';
 
@@ -54,6 +55,7 @@ describe('CrewWeave Frontend Component & Form Tests', () => {
     expect(screen.getByRole('button', { name: /Sign In/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Alex/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sarah/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Jordan/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Marcus/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Elena/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /David/i })).toBeInTheDocument();
@@ -78,6 +80,25 @@ describe('CrewWeave Frontend Component & Form Tests', () => {
     fireEvent.click(submitBtn);
 
     expect(screen.getByText(/Password must be at least 6 characters/i)).toBeInTheDocument();
+  });
+
+  it('renders OnboardingPage across workspace and project setup steps without ReferenceError', () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <OnboardingPage />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(screen.getByRole('heading', { name: /Tell us about yourself/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Skip/i }));
+
+    expect(screen.getByRole('heading', { name: /Name your workspace/i })).toBeInTheDocument();
+    const wsNameInput = screen.getByLabelText(/Workspace Name/i);
+    expect(wsNameInput).toBeInTheDocument();
+    fireEvent.change(wsNameInput, { target: { value: 'My Engineering Team' } });
+    expect(wsNameInput).toHaveValue('My Engineering Team');
   });
 
   it('renders NotFoundPage with 404 message and back link', () => {
@@ -119,5 +140,50 @@ describe('CrewWeave Frontend Component & Form Tests', () => {
     const linkedinLink = screen.getByRole('link', { name: /Sangeet LinkedIn Profile/i });
     expect(linkedinLink).toHaveAttribute('href', 'https://www.linkedin.com/in/sangeet-a62094255/');
     expect(linkedinLink).toHaveAttribute('target', '_blank');
+  });
+
+  describe('Authentication, Theme & Workspace Redux State', () => {
+    it('manages cookie-based auth credentials and session logout cleanly', async () => {
+      const { setCredentials, logoutUser } = await import('../features/auth/authSlice');
+      
+      store.dispatch(setCredentials({
+        user: { _id: 'u123', name: 'Security Tester', email: 'sec@crewweave.io' },
+        defaultWorkspaceId: 'ws123',
+      }));
+
+      let state = store.getState().auth;
+      expect(state.isAuthenticated).toBe(true);
+      expect(state.user.name).toBe('Security Tester');
+      expect(state.currentWorkspaceId).toBe('ws123');
+
+      // Logout clears user and authentication without touching non-existent token
+      store.dispatch(logoutUser());
+      state = store.getState().auth;
+      expect(state.isAuthenticated).toBe(false);
+      expect(state.user).toBeNull();
+      expect(state.currentWorkspaceId).toBeNull();
+    });
+
+    it('toggles dark and light themes smoothly', async () => {
+      const { setTheme, toggleTheme } = await import('../features/theme/themeSlice');
+
+      store.dispatch(setTheme('dark'));
+      expect(store.getState().theme.mode).toBe('dark');
+
+      store.dispatch(toggleTheme());
+      expect(store.getState().theme.mode).toBe('light');
+    });
+
+    it('switches current active workspace correctly', async () => {
+      const { setCurrentWorkspace, setWorkspaces } = await import('../features/auth/authSlice');
+
+      store.dispatch(setWorkspaces([
+        { _id: 'ws_alpha', name: 'Alpha Workspace' },
+        { _id: 'ws_beta', name: 'Beta Workspace' },
+      ]));
+
+      store.dispatch(setCurrentWorkspace('ws_beta'));
+      expect(store.getState().auth.currentWorkspaceId).toBe('ws_beta');
+    });
   });
 });

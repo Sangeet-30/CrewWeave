@@ -156,8 +156,7 @@ export const JoinWorkspacePage = () => {
               size="lg"
               fullWidth
               loading={isAccepting}
-              disabled={isAuthenticated && !isEmailMatch}
-              onClick={handleAccept}
+              onClick={isAuthenticated && !isEmailMatch ? handleSwitchAccount : handleAccept}
               icon={<ArrowRight size={18} />}
             >
               {!isAuthenticated

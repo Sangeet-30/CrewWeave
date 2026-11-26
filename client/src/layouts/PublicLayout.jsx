@@ -18,8 +18,8 @@ export const PublicLayout = () => {
     <div className={styles.publicContainer}>
       {/* Branded Header */}
       <header className={styles.header}>
-        <Link to="/" style={{ display: 'flex', alignItems: 'center' }}>
-          <Logo height={52} />
+        <Link to="/" className={styles.logoLink}>
+          <Logo height={52} compactOnMobile />
         </Link>
 
         <nav className={styles.navLinks}>
@@ -34,19 +34,11 @@ export const PublicLayout = () => {
           <button
             type="button"
             onClick={() => dispatch(toggleTheme())}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--cw-text-secondary)',
-              padding: '8px',
-              display: 'flex',
-              alignItems: 'center',
-            }}
+            className={styles.themeToggleBtn}
             title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
             aria-label="Toggle theme"
           >
-            {resolvedTheme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+            {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
           {isAuthenticated ? (

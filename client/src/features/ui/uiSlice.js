@@ -1,4 +1,14 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { logoutUser, setCurrentWorkspace } from '../auth/authSlice';
+
+const clearOverlayState = (state) => {
+  state.selectedTaskId = null;
+  state.isTaskDrawerOpen = false;
+  state.activeModal = null;
+  state.modalData = null;
+  state.searchModalOpen = false;
+  state.mobileSidebarOpen = false;
+};
 
 const uiSlice = createSlice({
   name: 'ui',
@@ -57,6 +67,14 @@ const uiSlice = createSlice({
     removeToast: (state, action) => {
       state.toasts = state.toasts.filter((t) => t.id !== action.payload);
     },
+    resetUiOverlays: (state) => {
+      clearOverlayState(state);
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(logoutUser, clearOverlayState)
+      .addCase(setCurrentWorkspace, clearOverlayState);
   },
 });
 
@@ -72,6 +90,7 @@ export const {
   closeModal,
   addToast,
   removeToast,
+  resetUiOverlays,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

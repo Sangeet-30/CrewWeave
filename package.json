@@ -26,7 +26,7 @@
     "mongodb",
     "saas"
   ],
-  "author": "CrewWeave Team",
+  "author": "SANGEET",
   "license": "MIT",
   "dependencies": {
     "concurrently": "^10.0.7",

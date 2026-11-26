@@ -25,12 +25,13 @@ router.use(authenticate);
 
 // My tasks across current workspace
 router.get('/my', getMyTasks);
+router.get('/my-tasks', getMyTasks);
 
 // Specific task routes
 router.get('/:taskId', requireWorkspaceRole(ROLES.VIEWER), getTaskDetails);
-router.patch('/:taskId', requireWorkspaceRole(ROLES.VIEWER), validate(taskUpdateSchema), updateTask);
+router.patch('/:taskId', requireWorkspaceRole(ROLES.MEMBER), validate(taskUpdateSchema), updateTask);
 router.delete('/:taskId', requireWorkspaceRole(ROLES.MEMBER), deleteTask);
-router.patch('/:taskId/move', requireWorkspaceRole(ROLES.VIEWER), validate(taskMoveSchema), moveTask);
+router.patch('/:taskId/move', requireWorkspaceRole(ROLES.MEMBER), validate(taskMoveSchema), moveTask);
 
 // Comments nested under task
 router.get('/:taskId/comments', requireWorkspaceRole(ROLES.VIEWER), getComments);

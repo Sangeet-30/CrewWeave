@@ -13,9 +13,12 @@ import {
   Send,
   Plus,
   AlertTriangle,
+  Paperclip,
+  Download,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { closeTaskDrawer, addToast } from '../../../features/ui/uiSlice';
+import { joinProjectRoom, leaveProjectRoom } from '../../../services/socket';
 import useWorkspaceRole, { ROLE_RANKS } from '../../../hooks/useWorkspaceRole';
 import { isTaskOverdue, getTodayDateString } from '../../../utils';
 import {
@@ -28,6 +31,7 @@ import {
   useDeleteDependencyMutation,
   useGetMembersQuery,
   useGetTasksByProjectQuery,
+  useUploadFileMutation,
 } from '../../../services/api';
 import Button from '../../ui/Button/Button';
 import Badge from '../../ui/Badge/Badge';
@@ -55,7 +59,24 @@ export const TaskDetailDrawer = () => {
   const isProjectCompleted = task?.project?.status === 'completed';
   const canReassign = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
   const canDeleteThisTask = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
-  const canChangeStatus = !isProjectCompleted && (isCurrentAssignee || isCreator || rank >= 2);
+
+  const isProjectManager = task?.project && (
+    String(task.project.owner?._id || task.project.owner || '') === currentUserId ||
+    String(task.project.manager?._id || task.project.manager || '') === currentUserId ||
+    (task.project.managers && task.project.managers.some((m) => String(m._id || m) === currentUserId)) ||
+    (rank === 4 && task.project.members?.some((m) => String(m._id || m) === currentUserId))
+  );
+  const isTeamLeaderInProject = rank === 3 && task?.project && (
+    task.project.members?.some((m) => String(m._id || m) === currentUserId) ||
+    isCurrentAssignee || isCreator
+  );
+  const canChangeStatus = !isProjectCompleted && (
+    rank >= 5 ||
+    isProjectManager ||
+    isTeamLeaderInProject ||
+    isCurrentAssignee ||
+    isCreator
+  );
   const canChangePriority = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
   const canChangeDueDate = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
   const canEditSpecs = !isProjectCompleted && (isCreator || (rank >= 5 && !isCurrentAssignee));
@@ -78,6 +99,7 @@ export const TaskDetailDrawer = () => {
   const [deleteCommentMutation] = useDeleteCommentMutation();
   const [addDependencyMutation] = useAddDependencyMutation();
   const [deleteDependencyMutation] = useDeleteDependencyMutation();
+  const [uploadFileMutation, { isLoading: isUploadingAttachment }] = useUploadFileMutation();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -86,6 +108,7 @@ export const TaskDetailDrawer = () => {
   const [selectedDepTaskId, setSelectedDepTaskId] = useState('');
   const [depType, setDepType] = useState('blocks');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const attachmentInputRef = React.useRef(null);
 
   useEffect(() => {
     if (task) {
@@ -93,6 +116,16 @@ export const TaskDetailDrawer = () => {
       setDescription(task.description || '');
     }
   }, [task]);
+
+  useEffect(() => {
+    if (isOpen && effectiveProjectId) {
+      const idStr = String(effectiveProjectId);
+      joinProjectRoom(idStr);
+      return () => {
+        leaveProjectRoom(idStr);
+      };
+    }
+  }, [isOpen, effectiveProjectId]);
 
   if (!isOpen) return null;
 
@@ -153,6 +186,57 @@ export const TaskDetailDrawer = () => {
   const handleRemoveLabel = (labelToRemove) => {
     const updated = (task.labels || []).filter((l) => l !== labelToRemove);
     handleUpdate({ labels: updated });
+  };
+
+  const handleUploadAttachment = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      dispatch(addToast({ type: 'error', message: 'Attachment must be less than 10MB.' }));
+      return;
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'attachment');
+      if (currentWorkspaceId) {
+        formData.append('workspaceId', currentWorkspaceId);
+      }
+      if (effectiveProjectId) {
+        formData.append('projectId', effectiveProjectId);
+      }
+      if (taskId) {
+        formData.append('taskId', taskId);
+      }
+
+      const res = await uploadFileMutation(formData).unwrap();
+      if (res?.data?.url) {
+        const newAttachment = {
+          name: res.data.name || file.name,
+          url: res.data.url,
+          publicId: res.data.publicId || '',
+          size: res.data.size || file.size,
+          mimeType: res.data.mimeType || file.type,
+          uploadedAt: new Date().toISOString(),
+        };
+
+        const updated = [...(task.attachments || []), newAttachment];
+        await handleUpdate({ attachments: updated });
+        dispatch(addToast({ type: 'success', message: 'Attachment uploaded to Cloudinary!' }));
+      }
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err.data?.message || err.message || 'Failed to upload attachment' }));
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveAttachment = async (attachmentIndex) => {
+    const updated = (task.attachments || []).filter((_, i) => i !== attachmentIndex);
+    await handleUpdate({ attachments: updated });
+    dispatch(addToast({ type: 'success', message: 'Attachment removed.' }));
   };
 
   const candidateDepTasks = (projectTasksData?.data || []).filter((t) => t._id !== taskId);
@@ -260,6 +344,7 @@ export const TaskDetailDrawer = () => {
                   className={styles.metaSelect}
                   value={task.status}
                   disabled={!canChangeStatus}
+                  title={!canChangeStatus ? "Only the task assignee, creator, team leader, or manager can change this task's status" : undefined}
                   onChange={(e) => handleUpdate({ status: e.target.value })}
                 >
                   <option value="todo">To Do</option>
@@ -403,6 +488,16 @@ export const TaskDetailDrawer = () => {
                   </span>
                 )}
               </div>
+
+              {/* Created By / Reporter */}
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}><User size={13} /> Created By</span>
+                <div className={styles.metaSelect} style={{ display: 'flex', alignItems: 'center', cursor: 'default' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {task.reporter?.name || 'Creator'}
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Labels */}
@@ -478,6 +573,103 @@ export const TaskDetailDrawer = () => {
                 }}
                 placeholder={canEditSpecs ? "Add a detailed description for this task..." : "No description provided."}
               />
+            </div>
+
+            {/* Attachments */}
+            <div className={styles.section}>
+              <div className={styles.sectionHeading}>
+                <span><Paperclip size={15} style={{ verticalAlign: 'middle', marginRight: '4px' }} /> Attachments ({task.attachments?.length || 0})</span>
+                {canEditSpecs && (
+                  <>
+                    <input
+                      type="file"
+                      ref={attachmentInputRef}
+                      onChange={handleUploadAttachment}
+                      style={{ display: 'none' }}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => attachmentInputRef.current?.click()}
+                      disabled={isUploadingAttachment}
+                      style={{ height: '26px', fontSize: '12px' }}
+                    >
+                      <Plus size={12} style={{ marginRight: '4px' }} />
+                      {isUploadingAttachment ? 'Uploading...' : 'Add File'}
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              {task.attachments?.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {task.attachments.map((att, idx) => (
+                    <div
+                      key={att._id || idx}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        borderRadius: 'var(--cw-radius-md)',
+                        backgroundColor: 'var(--cw-bg-surface-secondary)',
+                        fontSize: '13px',
+                      }}
+                    >
+                      <a
+                        href={att.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          color: 'var(--cw-text-brand)',
+                          textDecoration: 'none',
+                          fontWeight: '500',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          flex: 1,
+                        }}
+                      >
+                        <Paperclip size={14} style={{ flexShrink: 0 }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
+                        {att.size ? (
+                          <span style={{ fontSize: '11px', color: 'var(--cw-text-tertiary)' }}>
+                            ({Math.round(att.size / 1024)} KB)
+                          </span>
+                        ) : null}
+                      </a>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '12px' }}>
+                        <a
+                          href={att.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={att.name}
+                          style={{ color: 'var(--cw-text-tertiary)' }}
+                          title="Download"
+                        >
+                          <Download size={14} />
+                        </a>
+                        {canEditSpecs && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAttachment(idx)}
+                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--cw-text-tertiary)' }}
+                            title="Remove attachment"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: '13px', color: 'var(--cw-text-tertiary)' }}>No files attached.</div>
+              )}
             </div>
 
             {/* Dependencies */}

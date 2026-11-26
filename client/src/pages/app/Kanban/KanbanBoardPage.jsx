@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   DndContext,
@@ -27,6 +27,7 @@ import {
   Download,
   AlertTriangle,
   CheckCircle2,
+  UserCheck,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -35,6 +36,7 @@ import {
   useMoveTaskMutation,
 } from '../../../services/api';
 import { openModal, openTaskDrawer, addToast } from '../../../features/ui/uiSlice';
+import { joinProjectRoom, leaveProjectRoom } from '../../../services/socket';
 import useWorkspaceRole from '../../../hooks/useWorkspaceRole';
 import { exportTasksToCsv } from '../../../utils/exportUtils';
 import { isTaskOverdue } from '../../../utils';
@@ -145,8 +147,7 @@ const SortableTaskCard = ({ task, onTaskClick, canMove = true, isOverlay = false
 const KanbanColumn = ({
   column,
   columnTasks,
-  canMoveTask,
-  isProjectCompleted,
+  canUserMoveTask,
   onTaskClick,
 }) => {
   const { setNodeRef, isOver } = useDroppable({
@@ -185,7 +186,7 @@ const KanbanColumn = ({
             <SortableTaskCard
               key={task._id}
               task={task}
-              canMove={canMoveTask && !isProjectCompleted}
+              canMove={canUserMoveTask ? canUserMoveTask(task) : false}
               onTaskClick={onTaskClick}
             />
           ))}
@@ -214,15 +215,67 @@ const KanbanColumn = ({
 export const KanbanBoardPage = () => {
   const { projectId } = useParams();
   const dispatch = useDispatch();
-  const { canCreateTask, canMoveTask, isViewer } = useWorkspaceRole();
+  const navigate = useNavigate();
+  const currentUser = useSelector((state) => state.auth.user);
+  const currentWorkspaceId = useSelector((state) => state.auth.currentWorkspaceId);
+  const { canCreateTask, canMoveTask, isViewer, rank } = useWorkspaceRole();
 
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [assignedToMeOnly, setAssignedToMeOnly] = useState(false);
   const [activeTask, setActiveTask] = useState(null);
 
   const { data: projectData } = useGetProjectQuery(projectId);
   const project = projectData?.data;
+  const projectWorkspaceId = project?.workspace?._id || project?.workspace;
+  const isWorkspaceMismatch = Boolean(
+    projectWorkspaceId && currentWorkspaceId && String(projectWorkspaceId) !== String(currentWorkspaceId)
+  );
+
+  useEffect(() => {
+    if (isWorkspaceMismatch) {
+      navigate('/app/dashboard', { replace: true });
+    }
+  }, [isWorkspaceMismatch, navigate]);
+
+  useEffect(() => {
+    if (project?._id && !isWorkspaceMismatch) {
+      const idStr = String(project._id);
+      joinProjectRoom(idStr);
+      return () => {
+        leaveProjectRoom(idStr);
+      };
+    }
+  }, [project?._id, isWorkspaceMismatch]);
   const isProjectCompleted = project?.status === 'completed';
+
+  const canUserMoveSpecificTask = (t) => {
+    if (!t || isProjectCompleted || isViewer) return false;
+    if (rank >= 5) return true; // Workspace Owner or Admin
+    const userId = String(currentUser?._id || currentUser?.id || '');
+    if (!userId) return false;
+
+    const isAssignee = String(t.assignee?._id || t.assignee?.id || t.assignee || '') === userId;
+    const isReporter = String(t.reporter?._id || t.reporter?.id || t.reporter || '') === userId;
+    if (isAssignee || isReporter) return true;
+
+    // Project Manager check (project owner, designated manager, collaborative managers, or manager role in project.members)
+    const isProjectManager = project && (
+      String(project.owner?._id || project.owner || '') === userId ||
+      String(project.manager?._id || project.manager || '') === userId ||
+      (project.managers && project.managers.some((m) => String(m._id || m) === userId)) ||
+      (rank === 4 && project.members?.some((m) => String(m._id || m) === userId))
+    );
+    if (isProjectManager) return true;
+
+    // Project Team Leader check
+    const isTeamLeaderInProject = rank === 3 && project && (
+      project.members?.some((m) => String(m._id || m) === userId)
+    );
+    if (isTeamLeaderInProject) return true;
+
+    return false;
+  };
 
   const { data: tasksData, isLoading } = useGetTasksByProjectQuery({
     projectId,
@@ -260,7 +313,7 @@ export const KanbanBoardPage = () => {
   const handleDragStart = (event) => {
     const { active } = event;
     const task = localTasks.find((t) => t._id === active.id);
-    if (task) {
+    if (task && canUserMoveSpecificTask(task)) {
       setActiveTask(task);
     }
   };
@@ -275,7 +328,15 @@ export const KanbanBoardPage = () => {
     const overId = over.id;
 
     const draggingTask = localTasks.find((t) => t._id === activeTaskId);
-    if (!draggingTask) return;
+    if (!draggingTask || !canUserMoveSpecificTask(draggingTask)) {
+      if (draggingTask && !canUserMoveSpecificTask(draggingTask)) {
+        dispatch(addToast({
+          type: 'warning',
+          message: 'Only the task assignee, creator, team leader, or manager can move this task.',
+        }));
+      }
+      return;
+    }
 
     // Check if dropped directly over a column ID or over another task
     let destinationStatus = COLUMNS.some((col) => col.id === overId) ? overId : null;
@@ -311,6 +372,15 @@ export const KanbanBoardPage = () => {
       dispatch(addToast({ type: 'error', message: err?.data?.message || 'Failed to move task' }));
     }
   };
+
+  if (isWorkspaceMismatch) {
+    return (
+      <div className={styles.kanbanPage}>
+        <Skeleton height="64px" />
+        <Skeleton height="420px" />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.kanbanPage}>
@@ -349,6 +419,17 @@ export const KanbanBoardPage = () => {
             <option value="high">High</option>
             <option value="urgent">Urgent</option>
           </select>
+
+          <Button
+            type="button"
+            variant={assignedToMeOnly ? 'primary' : 'outline'}
+            size="sm"
+            icon={<UserCheck size={14} />}
+            onClick={() => setAssignedToMeOnly(!assignedToMeOnly)}
+            title="Filter tasks assigned to you in this project"
+          >
+            {assignedToMeOnly ? 'Assigned to Me' : 'All Assignees'}
+          </Button>
 
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <Search size={14} style={{ position: 'absolute', left: '10px', color: 'var(--cw-text-tertiary)' }} />
@@ -443,11 +524,11 @@ export const KanbanBoardPage = () => {
 
       {/* Dnd-kit Kanban Board Columns */}
       {isLoading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', flex: 1 }}>
-          <Skeleton height="100%" />
-          <Skeleton height="100%" />
-          <Skeleton height="100%" />
-          <Skeleton height="100%" />
+        <div className="cw-grid-4" style={{ flex: 1 }}>
+          <Skeleton height="220px" />
+          <Skeleton height="220px" />
+          <Skeleton height="220px" />
+          <Skeleton height="220px" />
         </div>
       ) : (
         <DndContext
@@ -458,15 +539,22 @@ export const KanbanBoardPage = () => {
         >
           <div className={styles.boardContainer}>
             {COLUMNS.map((column) => {
-              const columnTasks = localTasks.filter((t) => t.status === column.id);
+              const currentUserId = String(currentUser?._id || currentUser?.id || '');
+              const columnTasks = localTasks.filter((t) => {
+                if (t.status !== column.id) return false;
+                if (assignedToMeOnly) {
+                  const taskAssigneeId = String(t.assignee?._id || t.assignee?.id || t.assignee || '');
+                  return taskAssigneeId === currentUserId;
+                }
+                return true;
+              });
 
               return (
                 <KanbanColumn
                   key={column.id}
                   column={column}
                   columnTasks={columnTasks}
-                  canMoveTask={canMoveTask}
-                  isProjectCompleted={isProjectCompleted}
+                  canUserMoveTask={canUserMoveSpecificTask}
                   onTaskClick={(id) => dispatch(openTaskDrawer(id))}
                 />
               );

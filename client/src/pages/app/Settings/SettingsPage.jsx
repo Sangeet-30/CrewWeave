@@ -23,6 +23,7 @@ import {
   useUpdateProfileMutation,
   useUpdatePasswordMutation,
   useDeleteAccountMutation,
+  useUploadFileMutation,
 } from '../../../services/api';
 import { setTheme } from '../../../features/theme/themeSlice';
 import { updateUser, logoutUser } from '../../../features/auth/authSlice';
@@ -82,6 +83,7 @@ export const SettingsPage = () => {
 
   const [updateProfileMutation, { isLoading: isUpdatingProfile }] = useUpdateProfileMutation();
   const [updatePasswordMutation, { isLoading: isUpdatingPassword }] = useUpdatePasswordMutation();
+  const [uploadFileMutation, { isLoading: isUploadingAvatar }] = useUploadFileMutation();
 
   useEffect(() => {
     if (user) {
@@ -94,7 +96,7 @@ export const SettingsPage = () => {
     }
   }, [user]);
 
-  const handleAvatarFileChange = (e) => {
+  const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -108,43 +110,21 @@ export const SettingsPage = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 400;
-        let width = img.width;
-        let height = img.height;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'avatar');
 
-        if (width > height) {
-          if (width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          }
-        } else {
-          if (height > maxDim) {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-        setAvatar(dataUrl);
-        dispatch(addToast({ type: 'info', message: 'Photo selected. Click "Save Profile Changes" to update.' }));
-      };
-      img.onerror = () => {
-        setAvatar(event.target.result);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+      const res = await uploadFileMutation(formData).unwrap();
+      if (res?.data?.url) {
+        setAvatar(res.data.url);
+        dispatch(addToast({ type: 'success', message: 'Photo uploaded to Cloudinary! Click "Save Profile Changes" to save.' }));
+      }
+    } catch (uploadErr) {
+      dispatch(addToast({ type: 'error', message: uploadErr.data?.message || 'Failed to upload image to Cloudinary.' }));
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -213,7 +193,7 @@ export const SettingsPage = () => {
       setShowDeleteConfirm(false);
       dispatch(logoutUser());
       dispatch(addToast({ type: 'info', message: 'Your account has been deleted.' }));
-      navigate('/login');
+      navigate('/login', { replace: true, state: null });
     } catch (err) {
       dispatch(addToast({ type: 'error', message: err.data?.message || 'Failed to delete account' }));
     }
@@ -263,7 +243,7 @@ export const SettingsPage = () => {
         >
           <Shield size={18} color="var(--cw-primary-purple)" style={{ flexShrink: 0 }} />
           <div>
-            <strong>Demo Reviewer Account Protected:</strong> Name, email, and password cannot be modified on demo accounts to preserve evaluation access for other reviewers.
+            <strong>Demo Reviewer Account Protected:</strong> Name, email, bio, avatar, password, and notification preferences cannot be modified on demo accounts to preserve evaluation access for other reviewers.
           </div>
         </div>
       )}
@@ -352,10 +332,11 @@ export const SettingsPage = () => {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isDemo}
+                      onClick={() => !isDemo && fileInputRef.current?.click()}
                       icon={<Upload size={14} />}
                     >
-                      Choose Image File
+                      {isDemo ? 'Photo Locked' : 'Choose Image File'}
                     </Button>
 
                     {avatar && (
@@ -363,8 +344,9 @@ export const SettingsPage = () => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={handleRemoveAvatar}
-                        style={{ color: 'var(--cw-danger)' }}
+                        disabled={isDemo}
+                        onClick={!isDemo ? handleRemoveAvatar : undefined}
+                        style={{ color: isDemo ? 'var(--cw-text-tertiary)' : 'var(--cw-danger)' }}
                         icon={<Trash2 size={14} />}
                       >
                         Remove Photo
@@ -372,7 +354,7 @@ export const SettingsPage = () => {
                     )}
                   </div>
                   <span className={styles.avatarHint}>
-                    Upload a square photo from your device (PNG, JPG, WebP, or GIF, max 5MB).
+                    {isDemo ? 'Demo user avatar is permanently locked.' : 'Upload a square photo from your device (PNG, JPG, WebP, or GIF, max 5MB).'}
                   </span>
                 </div>
               </div>
@@ -383,17 +365,23 @@ export const SettingsPage = () => {
                 Bio
               </label>
               <textarea
-                placeholder="A few words about your role, specialization, or interests..."
+                placeholder={isDemo ? 'Demo account bio is locked.' : 'A few words about your role, specialization, or interests...'}
                 value={bio}
+                disabled={isDemo}
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
                 className={styles.bioTextarea}
               />
+              {isDemo && (
+                <span style={{ fontSize: '12px', color: 'var(--cw-text-tertiary)', marginTop: '4px', display: 'block' }}>
+                  Demo user bio cannot be edited.
+                </span>
+              )}
             </div>
 
             <div className={styles.formActions}>
-              <Button type="submit" variant="primary" size="md" loading={isUpdatingProfile}>
-                Save Profile Changes
+              <Button type="submit" variant="primary" size="md" loading={isUpdatingProfile} disabled={isDemo}>
+                {isDemo ? 'Profile Locked for Demo' : 'Save Profile Changes'}
               </Button>
             </div>
           </form>
@@ -689,7 +677,22 @@ export const SettingsPage = () => {
           </div>
 
           <div className={styles.toggleList}>
-            <label className={styles.toggleRow}>
+            {isDemo && (
+              <div
+                style={{
+                  padding: '12px 16px',
+                  borderRadius: 'var(--cw-radius-md)',
+                  backgroundColor: 'rgba(104, 71, 232, 0.08)',
+                  border: '1px solid rgba(104, 71, 232, 0.25)',
+                  fontSize: '13px',
+                  color: 'var(--cw-text-secondary)',
+                  marginBottom: '12px',
+                }}
+              >
+                Notification preferences are locked for demo reviewer accounts.
+              </div>
+            )}
+            <label className={styles.toggleRow} style={{ opacity: isDemo ? 0.65 : 1 }}>
               <div className={styles.toggleInfo}>
                 <div className={styles.toggleIconBadge}>
                   <Bell size={18} />
@@ -704,12 +707,13 @@ export const SettingsPage = () => {
               <input
                 type="checkbox"
                 checked={inAppNotifs}
+                disabled={isDemo}
                 onChange={(e) => setInAppNotifs(e.target.checked)}
                 className={styles.toggleSwitch}
               />
             </label>
 
-            <label className={styles.toggleRow}>
+            <label className={styles.toggleRow} style={{ opacity: isDemo ? 0.65 : 1 }}>
               <div className={styles.toggleInfo}>
                 <div className={styles.toggleIconBadge}>
                   <Clock size={18} />
@@ -724,12 +728,13 @@ export const SettingsPage = () => {
               <input
                 type="checkbox"
                 checked={deadlineReminders}
+                disabled={isDemo}
                 onChange={(e) => setDeadlineReminders(e.target.checked)}
                 className={styles.toggleSwitch}
               />
             </label>
 
-            <label className={styles.toggleRow}>
+            <label className={styles.toggleRow} style={{ opacity: isDemo ? 0.65 : 1 }}>
               <div className={styles.toggleInfo}>
                 <div className={styles.toggleIconBadge}>
                   <Mail size={18} />
@@ -744,6 +749,7 @@ export const SettingsPage = () => {
               <input
                 type="checkbox"
                 checked={emailNotifs}
+                disabled={isDemo}
                 onChange={(e) => setEmailNotifs(e.target.checked)}
                 className={styles.toggleSwitch}
               />
@@ -751,8 +757,14 @@ export const SettingsPage = () => {
           </div>
 
           <div className={styles.formActions}>
-            <Button variant="primary" size="md" onClick={handleNotificationSave}>
-              Save Notification Preferences
+            <Button
+              variant="primary"
+              size="md"
+              disabled={isDemo || isUpdatingProfile}
+              loading={isUpdatingProfile}
+              onClick={!isDemo ? handleNotificationSave : undefined}
+            >
+              {isDemo ? 'Preferences Locked for Demo' : 'Save Notification Preferences'}
             </Button>
           </div>
         </div>

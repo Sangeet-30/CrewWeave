@@ -128,3 +128,19 @@
     grid-template-columns: repeat(4, 280px);
   }
 }
+
+@media (max-width: 768px) {
+  .kanbanPage {
+    height: auto;
+    min-height: calc(100dvh - var(--cw-topbar-height) - 32px);
+  }
+
+  .boardContainer {
+    grid-template-columns: repeat(4, minmax(260px, 82vw));
+  }
+
+  .column {
+    min-width: 260px;
+    max-height: 70dvh;
+  }
+}

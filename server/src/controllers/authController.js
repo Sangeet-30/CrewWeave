@@ -4,12 +4,17 @@ import RefreshToken from '../models/RefreshToken.js';
 import Workspace from '../models/Workspace.js';
 import WorkspaceMember, { ROLES } from '../models/WorkspaceMember.js';
 import Invitation from '../models/Invitation.js';
+import Project from '../models/Project.js';
+import Task from '../models/Task.js';
 import {
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
   hashToken,
 } from '../utils/jwt.js';
+import { sendPasswordResetEmail, isEmailConfigured } from '../services/emailService.js';
+import { cleanupReplacedAsset } from '../services/cloudinaryCleanupService.js';
+import { disconnectUserSockets } from '../sockets/socketHandler.js';
 
 // Cookie options for secure JWT storage
 const COOKIE_OPTIONS = {
@@ -19,9 +24,23 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+};
+
+const CSRF_COOKIE_OPTIONS = {
+  httpOnly: false,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
 export const DEMO_EMAILS = [
   'alex@crewweave.io',
   'sarah@crewweave.io',
+  'jordan@crewweave.io',
   'marcus@crewweave.io',
   'elena@crewweave.io',
   'david@crewweave.io',
@@ -118,15 +137,17 @@ export const register = async (req, res, next) => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
+    const csrfToken = crypto.randomBytes(24).toString('hex');
     res.cookie('accessToken', accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
     res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
+    res.cookie('csrfToken', csrfToken, CSRF_COOKIE_OPTIONS);
+    res.setHeader('X-CSRF-Token', csrfToken);
 
     res.status(201).json({
       success: true,
       message: 'Account created successfully.',
       data: {
         user,
-        accessToken,
         defaultWorkspaceId: activeWorkspaceId,
       },
     });
@@ -180,8 +201,11 @@ export const login = async (req, res, next) => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
+    const csrfToken = crypto.randomBytes(24).toString('hex');
     res.cookie('accessToken', accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
     res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
+    res.cookie('csrfToken', csrfToken, CSRF_COOKIE_OPTIONS);
+    res.setHeader('X-CSRF-Token', csrfToken);
 
     // Fetch user's accessible workspaces
     const memberships = await WorkspaceMember.find({ user: user._id })
@@ -203,7 +227,6 @@ export const login = async (req, res, next) => {
       message: 'Logged in successfully.',
       data: {
         user,
-        accessToken,
         defaultWorkspaceId,
         workspaces: accessibleWorkspaces,
       },
@@ -220,8 +243,13 @@ export const logout = async (req, res, next) => {
       await RefreshToken.deleteOne({ tokenHash: hashToken(refreshToken) });
     }
 
-    res.clearCookie('accessToken');
-    res.clearCookie('refreshToken');
+    res.clearCookie('accessToken', CLEAR_COOKIE_OPTIONS);
+    res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
+    res.clearCookie('csrfToken', {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    });
 
     res.json({
       success: true,
@@ -247,53 +275,96 @@ export const refreshToken = async (req, res, next) => {
     try {
       decoded = verifyRefreshToken(token);
     } catch (err) {
+      res.clearCookie('accessToken', CLEAR_COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       return res.status(401).json({
         success: false,
+        code: 'TOKEN_INVALID',
         message: 'Invalid or expired refresh token.',
       });
     }
 
-    const tokenDoc = await RefreshToken.findOne({
-      tokenHash: hashToken(token),
-      revokedAt: { $exists: false },
+    const hashed = hashToken(token);
+
+    // Check if token was already revoked (Reuse Detection)
+    const revokedDoc = await RefreshToken.findOne({
+      tokenHash: hashed,
+      revokedAt: { $exists: true },
     });
 
-    if (!tokenDoc) {
+    if (revokedDoc) {
+      // Security warning: refresh token reuse detected! Invalidate all tokens for user.
+      await RefreshToken.deleteMany({ user: decoded.userId });
+      res.clearCookie('accessToken', CLEAR_COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       return res.status(401).json({
         success: false,
-        message: 'Refresh token has been revoked or expired.',
+        code: 'REFRESH_TOKEN_REUSED',
+        message: 'Security warning: Refresh token reuse detected. All active sessions have been revoked.',
       });
     }
 
     const user = await User.findById(decoded.userId);
     if (!user || !user.isActive) {
+      res.clearCookie('accessToken', CLEAR_COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
       return res.status(401).json({
         success: false,
         message: 'User no longer active.',
       });
     }
 
-    // Rotate refresh token
+    // Atomic token rotation
     const newAccessToken = generateAccessToken(user);
     const newRefreshToken = generateRefreshToken(user);
+    const newHashed = hashToken(newRefreshToken);
 
-    tokenDoc.revokedAt = new Date();
-    tokenDoc.replacedByTokenHash = hashToken(newRefreshToken);
-    await tokenDoc.save();
+    const tokenDoc = await RefreshToken.findOneAndUpdate(
+      {
+        tokenHash: hashed,
+        revokedAt: { $exists: false },
+        expiresAt: { $gt: new Date() },
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+          replacedByTokenHash: newHashed,
+        },
+      },
+      { new: false }
+    );
+
+    if (!tokenDoc) {
+      res.clearCookie('accessToken', CLEAR_COOKIE_OPTIONS);
+      res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS);
+      return res.status(401).json({
+        success: false,
+        code: 'TOKEN_INVALID',
+        message: 'Refresh token is invalid or already consumed.',
+      });
+    }
 
     await RefreshToken.create({
       user: user._id,
-      tokenHash: hashToken(newRefreshToken),
+      tokenHash: newHashed,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
+    const csrfToken = crypto.randomBytes(24).toString('hex');
     res.cookie('accessToken', newAccessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
     res.cookie('refreshToken', newRefreshToken, COOKIE_OPTIONS);
+    res.cookie('csrfToken', csrfToken, CSRF_COOKIE_OPTIONS);
+    res.setHeader('X-CSRF-Token', csrfToken);
 
     res.json({
       success: true,
+      message: 'Session refreshed successfully.',
       data: {
-        accessToken: newAccessToken,
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+        },
       },
     });
   } catch (error) {
@@ -331,13 +402,14 @@ export const getMe = async (req, res, next) => {
 export const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email });
+    const normalizedEmail = (email || '').toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
 
+    // Always return generic response to avoid user enumeration
     if (!user) {
-      // Don't reveal whether user exists for security
       return res.json({
         success: true,
-        message: 'If an account with that email exists, a reset link has been dispatched.',
+        message: 'If an account with that email exists, password reset instructions have been dispatched.',
       });
     }
 
@@ -350,13 +422,24 @@ export const forgotPassword = async (req, res, next) => {
       expiresAt: resetExpires,
     });
 
-    // Provide safe development output when email service is unconfigured
+    const clientBaseUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const resetUrl = `${clientBaseUrl}/reset-password/${resetToken}`;
+
+    const emailResult = await sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl,
+    });
+
     const isDev = process.env.NODE_ENV !== 'production';
 
     res.json({
       success: true,
-      message: 'If an account with that email exists, a reset link has been dispatched.',
-      ...(isDev && { devResetLink: `/reset-password/${resetToken}` }),
+      message: 'If an account with that email exists, password reset instructions have been dispatched.',
+      ...(!isEmailConfigured && isDev && {
+        devResetLink: `/reset-password/${resetToken}`,
+        devNotice: 'SMTP is unconfigured in development. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in server/.env.',
+      }),
     });
   } catch (error) {
     next(error);
@@ -431,16 +514,47 @@ export const updateProfile = async (req, res, next) => {
           message: 'Demo user email cannot be modified.',
         });
       }
+      if (req.body.bio !== undefined && req.body.bio.trim() !== (req.user.bio || '').trim()) {
+        return res.status(403).json({
+          success: false,
+          code: 'DEMO_USER_READONLY',
+          message: 'Demo user bio cannot be modified to preserve shared demonstration access.',
+        });
+      }
+      if (req.body.avatar !== undefined && req.body.avatar !== req.user.avatar) {
+        return res.status(403).json({
+          success: false,
+          code: 'DEMO_USER_READONLY',
+          message: 'Demo user avatar cannot be modified to preserve shared demonstration access.',
+        });
+      }
+      if (req.body.notificationPreferences !== undefined) {
+        return res.status(403).json({
+          success: false,
+          code: 'DEMO_USER_READONLY',
+          message: 'Demo user notification preferences cannot be modified to preserve shared demonstration access.',
+        });
+      }
     }
 
+    const oldAvatar = req.user.avatar;
     const allowedUpdates = ['name', 'bio', 'avatar', 'preferences', 'notificationPreferences'];
     allowedUpdates.forEach((field) => {
       if (req.body[field] !== undefined) {
-        req.user[field] = req.body[field];
+        req.user.set(field, req.body[field]);
+        req.user.markModified(field);
       }
     });
 
     await req.user.save();
+
+    if (req.body.avatar !== undefined && oldAvatar && oldAvatar !== req.user.avatar) {
+      await cleanupReplacedAsset({
+        oldUrl: oldAvatar,
+        ownerUserId: req.user._id,
+        excludeUserId: req.user._id,
+      });
+    }
 
     res.json({
       success: true,
@@ -523,34 +637,61 @@ export const deleteAccount = async (req, res, next) => {
       });
     }
 
-    if (password) {
-      const isMatch = await user.comparePassword(password);
-      if (!isMatch) {
-        return res.status(400).json({
-          success: false,
-          message: 'Incorrect password confirmation.',
-        });
-      }
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Account password confirmation is required to delete your account.',
+      });
+    }
+
+    const isMatch = await user.comparePassword(password);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Incorrect password confirmation.',
+      });
     }
 
     // Mark account as deactivated & permanently deleted
     // Preserve clean email on document to permanently reserve it and prevent reuse/impersonation
+    const oldAvatar = user.avatar;
     const cleanEmail = user.originalEmail || (user.email.startsWith('deleted_') ? user.email.replace(/^deleted_[^_]+_/, '') : user.email);
     user.email = cleanEmail.toLowerCase();
     user.originalEmail = null;
+    user.avatar = '';
     user.isDeleted = true;
     user.isActive = false;
     user.deletedAt = new Date();
     await user.save();
 
+    if (oldAvatar) {
+      await cleanupReplacedAsset({
+        oldUrl: oldAvatar,
+        ownerUserId: user._id,
+        excludeUserId: user._id,
+      });
+    }
+
     // Invalidate all active sessions for this user
     await RefreshToken.deleteMany({ user: user._id });
+
+    // Safely unassign user from assigned tasks
+    await Task.updateMany({ assignee: user._id }, { $set: { assignee: null } });
+
+    // Remove user from project members and manager roles
+    await Project.updateMany({ members: user._id }, { $pull: { members: user._id, managers: user._id } });
+    await Project.updateMany({ manager: user._id }, { $unset: { manager: '' } });
+
+    // Remove user from workspace memberships
+    await WorkspaceMember.deleteMany({ user: user._id });
 
     // Revoke any pending invitations sent to this user email
     await Invitation.updateMany(
       { email: cleanEmail.toLowerCase(), status: 'pending' },
       { status: 'revoked' }
     );
+
+    await disconnectUserSockets(user._id);
 
     res.clearCookie('accessToken');
     res.clearCookie('refreshToken');

@@ -257,6 +257,8 @@ export const MyTasksPage = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
                   padding: '14px 18px',
                   borderRadius: 'var(--cw-radius-lg)',
                   backgroundColor: 'var(--cw-card-bg)',
@@ -269,7 +271,7 @@ export const MyTasksPage = () => {
                   transition: 'all 0.15s ease',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 220px', minWidth: 0 }}>
                   <input
                     type="checkbox"
                     checked={task.status === 'completed'}
@@ -310,7 +312,7 @@ export const MyTasksPage = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   {isOverdue && (
                     <Badge variant="overdue" withDot>
                       <AlertTriangle size={11} style={{ marginRight: '2px' }} /> Overdue
@@ -364,7 +366,7 @@ export const MyTasksPage = () => {
         </div>
       ) : (
         /* Compact Board View */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
           {tasks.map((task) => {
             const isOverdue = isTaskOverdue(task);
             const isProjectCompleted = task.project?.status === 'completed';

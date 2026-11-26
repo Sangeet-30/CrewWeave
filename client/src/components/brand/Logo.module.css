@@ -2,6 +2,8 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  max-width: 100%;
+  min-width: 0;
   text-decoration: none;
   user-select: none;
   vertical-align: middle;
@@ -12,6 +14,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  min-width: 0;
 }
 
 .brandTitle {
@@ -50,4 +53,48 @@
   height: 60%;
   background: var(--cw-border-strong);
   opacity: 0.7;
+}
+
+@media (max-width: 600px) {
+  .logoContainer {
+    gap: 8px;
+    height: auto !important;
+  }
+
+  .logoContainer > img,
+  .logoContainer > svg {
+    width: 30px !important;
+    height: 30px !important;
+    flex-shrink: 0;
+  }
+
+  .brandTitle {
+    font-size: 20px !important;
+  }
+
+  .tagline {
+    font-size: 8.5px !important;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  .compactOnMobile > img,
+  .compactOnMobile > svg {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .compactOnMobile .brandTitle {
+    font-size: 18px !important;
+  }
+
+  .compactOnMobile .tagline {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .compactOnMobile .brandTitle {
+    font-size: 16px !important;
+  }
 }

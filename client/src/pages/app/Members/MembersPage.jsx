@@ -233,7 +233,7 @@ export const MembersPage = () => {
                     opacity: isUserDeleted ? 0.78 : 1,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: '1 1 220px', minWidth: 0 }}>
                     {member.user?.avatar ? (
                       <img
                         src={member.user.avatar}
@@ -295,7 +295,7 @@ export const MembersPage = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '13px', color: 'var(--cw-text-secondary)' }}>
                       {member.assignedTasksCount || 0} tasks assigned
                     </span>
@@ -485,7 +485,7 @@ export const MembersPage = () => {
                         opacity: isInviteeDeleted ? 0.8 : 1,
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: '1 1 220px', minWidth: 0 }}>
                         <div
                           style={{
                             width: '42px',

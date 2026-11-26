@@ -1,5 +1,6 @@
 /* Light Theme (Default) */
 :root, [data-theme="light"] {
+  color-scheme: light;
   --cw-bg-page: #F7F5FF;
   --cw-bg-sidebar: #FFFFFF;
   --cw-bg-surface: #FFFFFF;
@@ -49,6 +50,7 @@
 
 /* Dark Theme */
 [data-theme="dark"] {
+  color-scheme: dark;
   --cw-bg-page: #151321;
   --cw-bg-sidebar: #191626;
   --cw-bg-surface: #211D32;

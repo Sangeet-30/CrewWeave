@@ -1,12 +1,30 @@
 import TaskComment from '../models/TaskComment.js';
 import Task from '../models/Task.js';
+import { ROLES } from '../models/WorkspaceMember.js';
+import { checkProjectAccess } from '../utils/projectAuth.js';
 import { logActivity } from '../services/activityService.js';
 import { createNotification } from '../services/notificationService.js';
-import { broadcastWorkspaceEvent } from '../sockets/socketHandler.js';
+import { broadcastProjectEvent } from '../sockets/socketHandler.js';
 
 export const getComments = async (req, res, next) => {
   try {
     const { taskId } = req.params;
+
+    const task = await Task.findById(taskId);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.found) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
+    }
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to view comments for this project.',
+      });
+    }
 
     const comments = await TaskComment.find({ task: taskId })
       .populate('author', 'name email avatar')
@@ -30,6 +48,24 @@ export const createComment = async (req, res, next) => {
     const task = await Task.findById(taskId);
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.found) {
+      return res.status(404).json({ success: false, message: 'Project not found.' });
+    }
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to comment on tasks in this project.',
+      });
+    }
+
+    if (access.membership.role === ROLES.VIEWER) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Viewers are not permitted to add comments.',
+      });
     }
 
     const comment = await TaskComment.create({
@@ -93,7 +129,8 @@ export const createComment = async (req, res, next) => {
       entityId: comment._id,
     });
 
-    broadcastWorkspaceEvent(task.workspace.toString(), 'comment:created', {
+    broadcastProjectEvent(task.project.toString(), 'comment:created', {
+      projectId: task.project,
       taskId: task._id,
       comment: populatedComment,
     });
@@ -116,6 +153,19 @@ export const updateComment = async (req, res, next) => {
     const comment = await TaskComment.findById(commentId);
     if (!comment) {
       return res.status(404).json({ success: false, message: 'Comment not found.' });
+    }
+
+    const task = await Task.findById(comment.task);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Parent task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to modify comments in this project.',
+      });
     }
 
     if (comment.author.toString() !== req.user._id.toString()) {
@@ -146,16 +196,33 @@ export const deleteComment = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Comment not found.' });
     }
 
+    const task = await Task.findById(comment.task);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Parent task not found.' });
+    }
+
+    const access = await checkProjectAccess(task.project, req.user._id, req.membership);
+    if (!access.allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have access to delete comments in this project.',
+      });
+    }
+
     const isAuthor = comment.author.toString() === req.user._id.toString();
-    const isAdmin = ['Owner', 'Admin'].includes(req.membership?.role);
+    const isAdmin = [ROLES.OWNER, ROLES.ADMIN].includes(access.membership.role);
 
     if (!isAuthor && !isAdmin) {
-      return res.status(403).json({ success: false, message: 'Not authorized to delete this comment.' });
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only the comment author or workspace administrators can delete this comment.',
+      });
     }
 
     await TaskComment.deleteOne({ _id: commentId });
 
-    broadcastWorkspaceEvent(comment.workspace.toString(), 'comment:deleted', {
+    broadcastProjectEvent(task.project.toString(), 'comment:deleted', {
+      projectId: task.project,
       taskId: comment.task,
       commentId,
     });

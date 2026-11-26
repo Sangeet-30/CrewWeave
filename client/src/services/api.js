@@ -1,42 +1,64 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { setCredentials, logoutUser } from '../features/auth/authSlice';
 
+function getCookie(name) {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let inMemoryCsrfToken = null;
+
+function getCsrfToken() {
+  const cookieToken = getCookie('csrfToken');
+  if (cookieToken) {
+    inMemoryCsrfToken = cookieToken;
+    return cookieToken;
+  }
+  return inMemoryCsrfToken;
+}
+
+function captureCsrfHeader(meta) {
+  const headerToken = meta?.response?.headers?.get?.('x-csrf-token');
+  if (headerToken) {
+    inMemoryCsrfToken = headerToken;
+  }
+}
+
 const baseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_API_URL || '/api/v1',
   prepareHeaders: (headers, { getState }) => {
-    const token = getState().auth.accessToken || localStorage.getItem('crewweave_token');
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
     const currentWorkspaceId = getState().auth.currentWorkspaceId || localStorage.getItem('crewweave_active_workspace');
     if (currentWorkspaceId) {
       headers.set('X-Workspace-Id', currentWorkspaceId);
+    }
+    const csrfToken = getCsrfToken();
+    if (csrfToken) {
+      headers.set('X-CSRF-Token', csrfToken);
     }
     return headers;
   },
   credentials: 'include',
 });
 
-// Wrapper query with automatic refresh token handling
+// Wrapper query with automatic refresh token handling via HTTP-only cookies
 const baseQueryWithReauth = async (args, api, extraOptions) => {
   let result = await baseQuery(args, api, extraOptions);
+  captureCsrfHeader(result.meta);
 
   if (result.error && result.error.status === 401 && result.error.data?.code === 'TOKEN_EXPIRED') {
-    // Try refreshing access token
+    // Attempt automatic refresh token rotation
     const refreshResult = await baseQuery(
       { url: '/auth/refresh', method: 'POST' },
       api,
       extraOptions
     );
+    captureCsrfHeader(refreshResult.meta);
 
-    if (refreshResult.data?.data?.accessToken) {
-      api.dispatch(
-        setCredentials({
-          accessToken: refreshResult.data.data.accessToken,
-        })
-      );
-      // Retry original request
+    if (refreshResult.data?.success) {
+      // Retry original request with fresh cookie credentials
       result = await baseQuery(args, api, extraOptions);
+      captureCsrfHeader(result.meta);
     } else {
       api.dispatch(logoutUser());
     }
@@ -69,7 +91,14 @@ export const api = createApi({
         method: 'POST',
         body: credentials,
       }),
-      invalidatesTags: ['User', 'Workspace'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(api.util.resetApiState());
+        } catch {
+          // Failed login preserves current state
+        }
+      },
     }),
     register: builder.mutation({
       query: (userData) => ({
@@ -77,14 +106,30 @@ export const api = createApi({
         method: 'POST',
         body: userData,
       }),
-      invalidatesTags: ['User', 'Workspace'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(api.util.resetApiState());
+        } catch {
+          // Failed registration preserves current state
+        }
+      },
     }),
     logout: builder.mutation({
       query: () => ({
         url: '/auth/logout',
         method: 'POST',
       }),
-      invalidatesTags: ['User', 'Workspace'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+        } catch {
+          // Ignore server logout failure and still clear client session
+        } finally {
+          dispatch(logoutUser());
+          dispatch(api.util.resetApiState());
+        }
+      },
     }),
     getMe: builder.query({
       query: () => '/auth/me',
@@ -441,6 +486,14 @@ export const api = createApi({
       }),
       invalidatesTags: ['Notification'],
     }),
+    deleteAllNotifications: builder.mutation({
+      query: (body = {}) => ({
+        url: '/notifications',
+        method: 'DELETE',
+        body,
+      }),
+      invalidatesTags: ['Notification'],
+    }),
 
     // Analytics
     getDashboardMetrics: builder.query({
@@ -534,6 +587,7 @@ export const {
   useMarkNotificationAsReadMutation,
   useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
+  useDeleteAllNotificationsMutation,
 
   useGetDashboardMetricsQuery,
   useGetWorkspaceAnalyticsQuery,

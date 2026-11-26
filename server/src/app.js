@@ -1,6 +1,4 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
+import './config/env.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -8,12 +6,9 @@ import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
 import { corsOptions } from './config/cors.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { validateOriginAndReferer, csrfProtection } from './middleware/csrf.js';
 
 import authRoutes from './routes/authRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
@@ -28,6 +23,9 @@ import uploadRoutes from './routes/uploadRoutes.js';
 
 const app = express();
 
+// Trust reverse proxy for deployment on Render, Heroku, etc.
+app.set('trust proxy', 1);
+
 // Security middleware
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -40,6 +38,10 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+
+// CSRF & Origin security middleware
+app.use(validateOriginAndReferer);
+app.use(csrfProtection);
 
 // HTTP logger
 if (process.env.NODE_ENV !== 'test') {

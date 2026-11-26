@@ -2,9 +2,42 @@
 @import './tokens.css';
 @import './themes.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../tailwind.config.js";
+
+@theme {
+  --color-primary: #6847E8;
+  --color-primary-hover: #5938D0;
+  --color-primary-deep: #4930B8;
+  --color-primary-light: #9275FF;
+  --color-primary-lighter: #BCA9FF;
+
+  --color-brand-primary: #6847E8;
+  --color-brand-primary-hover: #5938D0;
+  --color-brand-deep-purple: #4930B8;
+  --color-brand-violet: #9275FF;
+  --color-brand-light-violet: #BCA9FF;
+  --color-brand-lavender: #EDE8FF;
+  --color-brand-pale-lavender: #F7F5FF;
+
+  --color-dark-bg: #151321;
+  --color-dark-surface: #211D32;
+  --color-dark-border: #39334D;
+
+  --color-surface-light: #FFFFFF;
+  --color-surface-dark: #211D32;
+  --color-surface-subtle: #F0EDFA;
+  --color-surface-subtle-dark: #29243D;
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Manrope', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --shadow-cw-sm: 0 1px 2px rgba(25, 23, 42, 0.05);
+  --shadow-cw-md: 0 4px 12px rgba(25, 23, 42, 0.08);
+  --shadow-cw-lg: 0 12px 28px rgba(104, 71, 232, 0.12);
+  --shadow-cw-glow: 0 0 20px rgba(104, 71, 232, 0.25);
+}
 
 /* Box sizing rules */
 *, *::before, *::after {
@@ -63,6 +96,32 @@ input, textarea, select {
   font-size: 14px;
 }
 
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="datetime-local"],
+[data-theme="dark"] input[type="time"] {
+  color-scheme: dark;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity var(--cw-transition-fast);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
 img, svg {
   display: block;
   max-width: 100%;
@@ -98,4 +157,80 @@ img, svg {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border-width: 0;
+}
+
+/* Responsive Grid Helpers */
+.cw-grid-2-lg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.cw-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cw-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cw-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cw-analytics-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr);
+  gap: 24px;
+}
+
+.cw-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .cw-analytics-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .cw-grid-2-lg {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .cw-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .cw-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cw-grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .cw-grid-3,
+  .cw-grid-4,
+  .cw-form-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cw-grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

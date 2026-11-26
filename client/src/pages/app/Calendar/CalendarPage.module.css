@@ -309,3 +309,25 @@
     font-size: 10px;
   }
 }
+
+@media (max-width: 640px) {
+  .calendarHeader {
+    gap: 12px;
+  }
+  .controlsRow {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .monthLabel {
+    min-width: 110px;
+    font-size: 14px;
+  }
+  .calendarCard {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .weekdaysHeader,
+  .daysGrid {
+    min-width: 600px;
+  }
+}

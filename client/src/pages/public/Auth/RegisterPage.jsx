@@ -53,7 +53,6 @@ export const RegisterPage = () => {
       const res = await registerMutation({ name, email, password }).unwrap();
       dispatch(setCredentials({
         user: res.data.user,
-        accessToken: res.data.accessToken,
         defaultWorkspaceId: res.data.defaultWorkspaceId,
       }));
 

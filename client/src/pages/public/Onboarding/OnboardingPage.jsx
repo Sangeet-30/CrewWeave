@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { setCurrentWorkspace, updateUser } from '../../../features/auth/authSlice';
+import { addToast } from '../../../features/ui/uiSlice';
 import {
   useUpdateProfileMutation,
   useCreateWorkspaceMutation,
@@ -21,8 +22,8 @@ import {
   useCreateProjectMutation,
   useCreateTaskMutation,
   useCompleteOnboardingMutation,
+  useUploadFileMutation,
 } from '../../../services/api';
-import { processImageFile } from '../../../utils/imageUtils';
 import Logo from '../../../components/brand/Logo';
 import Input from '../../../components/ui/Input/Input';
 import Button from '../../../components/ui/Button/Button';
@@ -41,18 +42,6 @@ export const OnboardingPage = () => {
   const [bio, setBio] = useState(user?.bio || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
   const avatarFileInputRef = useRef(null);
-
-  const handleAvatarFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await processImageFile(file, { maxWidth: 400, maxHeight: 400, quality: 0.88 });
-      setAvatar(dataUrl);
-    } catch (err) {
-      console.error('Avatar upload error:', err);
-    }
-    e.target.value = '';
-  };
 
   // Step 2: Workspace
   const [workspaceName, setWorkspaceName] = useState(`${user?.name?.split(' ')[0] || 'My'}'s Team`);
@@ -73,6 +62,25 @@ export const OnboardingPage = () => {
   const [createProjectMutation] = useCreateProjectMutation();
   const [createTaskMutation] = useCreateTaskMutation();
   const [completeOnboardingMutation] = useCompleteOnboardingMutation();
+  const [uploadFileMutation] = useUploadFileMutation();
+
+  const handleAvatarFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'avatar');
+      const res = await uploadFileMutation(formData).unwrap();
+      if (res?.data?.url) {
+        setAvatar(res.data.url);
+        dispatch(addToast({ type: 'success', message: 'Profile photo uploaded to Cloudinary!' }));
+      }
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err.data?.message || err.message || 'Failed to upload avatar.' }));
+    }
+    e.target.value = '';
+  };
 
   const handleNextStep1 = async () => {
     try {
@@ -190,6 +198,7 @@ export const OnboardingPage = () => {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   gap: '16px',
                   padding: '12px 16px',
                   borderRadius: 'var(--cw-radius-md)',
@@ -266,7 +275,7 @@ export const OnboardingPage = () => {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '12px', marginTop: '12px' }}>
               <Button variant="ghost" onClick={() => setStep(2)}>Skip</Button>
               <Button variant="primary" onClick={handleNextStep1} icon={<ArrowRight size={16} />}>
                 Continue

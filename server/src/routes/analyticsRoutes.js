@@ -12,7 +12,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get('/dashboard', getDashboardMetrics);
+router.get('/dashboard', requireWorkspaceRole(ROLES.VIEWER), getDashboardMetrics);
 router.get('/workspace/:workspaceId', requireWorkspaceRole(ROLES.VIEWER), getWorkspaceAnalytics);
 router.get('/projects/:projectId', requireWorkspaceRole(ROLES.VIEWER), getProjectAnalytics);
 
