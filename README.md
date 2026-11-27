@@ -14,6 +14,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-9275FF?style=for-the-badge)](package.json)
 [![Built & Created by SANGEET](https://img.shields.io/badge/Built%20%26%20Created%20by-SANGEET-6847E8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sangeet-30)
 
+[![Live Demo](https://img.shields.io/badge/Live-Demo-6847E8?style=for-the-badge&logo=vercel&logoColor=white)](https://crewweave.vercel.app/)
+
+**Production URL:** [https://crewweave.vercel.app/](https://crewweave.vercel.app/)
+
 **CrewWeave** is a full-stack collaborative team and project management SaaS platform built with the MERN stack and Vite. Designed for modern engineering and product teams, CrewWeave unifies multi-workspace governance, Kanban delivery boards, project-scoped Socket.IO collaboration, cycle-safe task dependencies, validated Cloudinary file attachments, and MongoDB aggregation analytics.
 
 </div>
@@ -69,7 +73,7 @@
 | **Database** | MongoDB + Mongoose 8 (`^8.9.5`) targeting database `CrewWeave` (uses in-memory `MongoMemoryReplSet` automatically during `NODE_ENV=test`) |
 | **Dev Runner** | Root `index.js` powered by `concurrently` and `dotenv` |
 | **Testing** | Vitest 3, Supertest, React Testing Library, `jsdom`, `mongodb-memory-server`, `socket.io-client` |
-| **Deployment** | Vercel (Frontend SPA via `client/vercel.json`), Render (Backend API via `render.yaml`), MongoDB Atlas, Cloudinary |
+| **Frontend Deployment** | Vercel (Frontend SPA via `client/vercel.json`) |
 
 ---
 
@@ -288,25 +292,35 @@ cd client && npm run test
 
 ---
 
-## Deployment Guide
+## Frontend Deployment — Vercel
 
-### Frontend on Vercel
-1. Connect the repository to [Vercel](https://vercel.com/) with **Root Directory** set to `client`.
-2. Use Build Command `npm run build` and Output Directory `dist` (`client/vercel.json` handles SPA routing rewrites).
-3. Configure Environment Variables:
-   - `VITE_API_URL` — Public backend API base URL (ending in `/api/v1`)
-   - `VITE_SOCKET_URL` — Public backend origin for Socket.IO connections
+| Setting | Value |
+|---|---|
+| Platform | Vercel |
+| Live URL | https://crewweave.vercel.app/ |
+| Repository | https://github.com/Sangeet-30/CrewWeave |
+| Root Directory | `client` |
+| Framework | Vite |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
 
-### Backend on Render / Node Hosting
-1. Deploy using the included `render.yaml` (`rootDir: server`, `buildCommand: npm install`, `startCommand: npm start`, `healthCheckPath: /api/health`).
-2. Configure production Environment Variables:
-   - `NODE_ENV=production`
-   - `MONGODB_URI` & `MONGODB_DB_NAME=CrewWeave`
-   - `CLIENT_URL` & optional comma-separated `ALLOWED_ORIGINS` (exact `https://` frontend origins; localhost origins are excluded automatically in production unless explicitly listed)
-   - `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` (unique strong random production secrets)
-   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-   - Optional SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`)
-3. **Scaling & Proxy Limitation:** Reverse proxies/load balancers must forward `Origin`, `Cookie`, `Upgrade`, and `Connection` headers. The current Socket.IO room store and background schedulers (`cloudinaryCleanupJob.js` and `deadlineReminderJob.js`) run **in-process for single-instance deployment**; scaling horizontally across multiple Node instances requires adding a shared Socket.IO adapter (such as `@socket.io/redis-adapter`), sticky sessions, and distributed job locking.
+`client/vercel.json` configures SPA routing rewrites (`/assets/(.*)` and fallback to `/index.html`).
+
+### Frontend Environment Variables
+
+```env
+VITE_API_URL=https://crewweave-server.onrender.com/api/v1
+VITE_SOCKET_URL=https://crewweave-server.onrender.com
+```
+
+These variables are required for the frontend to communicate with the deployed application API and Socket.IO service.
+
+### Deployment Verification
+
+- Frontend successfully deployed on Vercel.
+- Production URL ([https://crewweave.vercel.app/](https://crewweave.vercel.app/)) is accessible.
+- Production build (`npm run build`) completed successfully.
+- Frontend is configured to connect to the application API and Socket.IO service via `VITE_API_URL` and `VITE_SOCKET_URL`.
 
 ---
 
