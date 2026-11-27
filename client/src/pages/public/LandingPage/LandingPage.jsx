@@ -53,20 +53,12 @@ export const LandingPage = () => {
           </a>
         </div>
 
-        {/* Trusted by teams strip */}
-        <div className={styles.trustedStrip}>
-          <span className={styles.trustedLabel}>Trusted by teams at</span>
-          <div className={styles.trustedLogos}>
-            <span className={styles.trustedBrand}>Linear</span>
-            <span className={styles.trustedDivider}>·</span>
-            <span className={styles.trustedBrand}>Vercel</span>
-            <span className={styles.trustedDivider}>·</span>
-            <span className={styles.trustedBrand}>Figma</span>
-            <span className={styles.trustedDivider}>·</span>
-            <span className={styles.trustedBrand}>Notion</span>
-            <span className={styles.trustedDivider}>·</span>
-            <span className={styles.trustedBrand}>Stripe</span>
-          </div>
+        {/* Built for modern teams */}
+        <div className={styles.builtForSection}>
+          <h2 className={styles.builtForHeading}>Built for modern teams</h2>
+          <p className={styles.builtForText}>
+            Designed for developers, product teams, and organizations that want to plan projects, manage tasks, and collaborate efficiently.
+          </p>
         </div>
 
         {/* 2. Interactive Mockup / Product Preview */}
@@ -431,7 +423,7 @@ export const LandingPage = () => {
         <Symbol size={48} variant="dark" />
         <h2 className={styles.finalTitle}>Ready to bring your team's work together?</h2>
         <p className={styles.finalDesc}>
-          Join thousands of developers and product teams moving forward faster with CrewWeave.
+          Built for developers and product teams to plan projects, manage tasks, and move forward faster together.
         </p>
         <Link to="/register">
           <Button variant="secondary" size="lg">

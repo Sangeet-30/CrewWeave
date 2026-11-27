@@ -54,7 +54,34 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 60px;
+  margin-bottom: 44px;
+}
+
+.builtForSection {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto 36px;
+  padding: 18px 24px;
+  border-radius: var(--cw-radius-lg);
+  background-color: var(--cw-bg-surface);
+  border: 1px solid var(--cw-border);
+  text-align: center;
+}
+
+.builtForHeading {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--cw-text-brand);
+  margin: 0 0 6px;
+}
+
+.builtForText {
+  font-size: 15px;
+  color: var(--cw-text-secondary);
+  line-height: 1.55;
+  margin: 0;
 }
 
 /* Product Mockup Container */
@@ -299,5 +326,12 @@
   .ctaGroup {
     flex-direction: column;
     width: 100%;
+  }
+  .builtForSection {
+    padding: 14px 16px;
+    margin-bottom: 28px;
+  }
+  .builtForText {
+    font-size: 14px;
   }
 }
