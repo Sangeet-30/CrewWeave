@@ -1,19 +1,10 @@
 import './env.js';
 import mongoose from 'mongoose';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// Ensure in-memory server can locate the pre-cached binary in server/node_modules/.cache
-if (!process.env.MONGOMS_STARTUP_TIMEOUT) {
-  process.env.MONGOMS_STARTUP_TIMEOUT = '60000';
-}
-if (!process.env.MONGOMS_DOWNLOAD_DIR) {
-  process.env.MONGOMS_DOWNLOAD_DIR = path.resolve(__dirname, '../../node_modules/.cache/mongodb-memory-server');
-}
 
 let mongoMemoryServer = null;
 
@@ -34,14 +25,23 @@ export const connectDB = async () => {
     return mongoose.connection;
   }
 
-  const TARGET_DB_NAME = 'CrewWeave';
+  const TARGET_DB_NAME = process.env.MONGODB_DB_NAME || 'CrewWeave';
 
   try {
     let mongoUri;
 
     // Use in-memory MongoDB replica set strictly during automated test runs to support real transactions
     if (process.env.NODE_ENV === 'test') {
+      // Ensure in-memory server can locate the pre-cached binary in server/node_modules/.cache
+      if (!process.env.MONGOMS_STARTUP_TIMEOUT) {
+        process.env.MONGOMS_STARTUP_TIMEOUT = '60000';
+      }
+      if (!process.env.MONGOMS_DOWNLOAD_DIR) {
+        process.env.MONGOMS_DOWNLOAD_DIR = path.resolve(__dirname, '../../node_modules/.cache/mongodb-memory-server');
+      }
+
       if (!mongoMemoryServer) {
+        const { MongoMemoryReplSet } = await import('mongodb-memory-server');
         mongoMemoryServer = await MongoMemoryReplSet.create({
           replSet: {
             count: 1,
@@ -54,6 +54,9 @@ export const connectDB = async () => {
       mongoUri = mongoMemoryServer.getUri();
       console.log(`[Database] Test environment detected. Using in-memory MongoDB at: ${mongoUri}`);
     } else {
+      if (process.env.NODE_ENV === 'production' && !process.env.MONGODB_URI) {
+        throw new Error('[Database Error] MONGODB_URI environment variable is required in production.');
+      }
       mongoUri = process.env.MONGODB_URI || `mongodb://127.0.0.1:27017/${TARGET_DB_NAME}`;
       console.log(`[Database] Connecting to MongoDB: ${maskMongoUri(mongoUri)}`);
     }
